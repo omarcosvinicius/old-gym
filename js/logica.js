@@ -1,8 +1,13 @@
-// Regras do app "Meu Treino" (sem nada de tela).
+// Regras do app "Old Academy" (sem nada de tela).
 // Testadas em testes/teste_logica.mjs  ->  node --test testes/
 
-export const VERSAO = 1;
-export const TREINOS_IDS = ['A', 'B', 'C'];
+// Versão 2: treinos D a F, descanso e histórico de cargas.
+export const VERSAO = 2;
+export const TREINOS_IDS = ['A', 'B', 'C', 'D', 'E', 'F']; // os possíveis
+export const TREINOS_FIXOS = ['A', 'B', 'C'];              // os que sempre existem
+export const DESCANSOS = [30, 45, 60, 90, 120, 180];       // segundos
+const DESCANSO_PADRAO = 60;
+const MAX_HISTORICO = 100; // registros por exercício
 export const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho',
   'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
@@ -54,6 +59,11 @@ export function gerarId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
 
+// IDs vão para dentro do HTML: um backup adulterado não pode trazer outra coisa neles.
+function idSeguro(id) {
+  return typeof id === 'string' && /^[\w-]{1,64}$/.test(id);
+}
+
 export function arredondar(v, casas = 1) {
   const f = 10 ** casas;
   return Math.round(v * f) / f;
@@ -99,12 +109,15 @@ export function dataBR(s) {
 }
 
 // ---------- Estado ----------
+const treinoVazio = id => ({ id, foco: '', exercicios: [] });
+
 export function estadoInicial() {
   return {
     versao: VERSAO,
-    treinos: TREINOS_IDS.map(id => ({ id, foco: '', exercicios: [] })),
+    treinos: TREINOS_FIXOS.map(treinoVazio),
     registros: {},   // { "2026-12-08": "A" }
     avaliacoes: [],
+    descanso: DESCANSO_PADRAO,
   };
 }
 
@@ -113,15 +126,21 @@ export function normalizarEstado(obj) {
   if (!obj || typeof obj !== 'object' || !Array.isArray(obj.treinos)) {
     throw new Error('Arquivo de backup inválido.');
   }
+  // Um app desatualizado descartaria os campos que não conhece.
+  if (Number(obj.versao) > VERSAO) {
+    throw new Error('Estes dados são de uma versão mais nova do app. Feche e abra o app para atualizar.');
+  }
   const novo = estadoInicial();
+  novo.treinos = TREINOS_IDS.filter(id => TREINOS_FIXOS.includes(id) || obj.treinos.some(x => x?.id === id)).map(treinoVazio);
+  definirDescanso(novo, obj.descanso);
   for (const t of novo.treinos) {
     const orig = obj.treinos.find(x => x && x.id === t.id);
     if (!orig) continue;
     t.foco = String(orig.foco ?? '').trim();
     for (const ex of Array.isArray(orig.exercicios) ? orig.exercicios : []) {
       try {
-        const id = typeof ex?.id === 'string' && ex.id ? ex.id : gerarId();
-        t.exercicios.push({ id, ...limparExercicio(ex) });
+        const id = idSeguro(ex?.id) ? ex.id : gerarId();
+        t.exercicios.push({ id, ...limparExercicio(ex), historico: limparHistorico(ex.historico) });
       } catch { /* exercício sem nome: ignorado */ }
     }
   }
@@ -131,11 +150,25 @@ export function normalizarEstado(obj) {
   }
   for (const av of Array.isArray(obj.avaliacoes) ? obj.avaliacoes : []) {
     try {
-      const id = typeof av?.id === 'string' && av.id ? av.id : undefined;
+      const id = idSeguro(av?.id) ? av.id : undefined;
       salvarAvaliacao(novo, { ...av, id });
     } catch { /* avaliação sem data: ignorada */ }
   }
   return novo;
+}
+
+export function temConteudo(estado) {
+  return estado.avaliacoes.length > 0 || Object.keys(estado.registros).length > 0
+    || estado.treinos.length > TREINOS_FIXOS.length || estado.treinos.some(t => t.foco || t.exercicios.length > 0);
+}
+
+export function resumoDados(estado) {
+  const n = (qtd, um, varios) => `${qtd} ${qtd === 1 ? um : varios}`;
+  return [
+    n(estado.treinos.reduce((s, t) => s + t.exercicios.length, 0), 'exercício', 'exercícios'),
+    n(Object.keys(estado.registros).length, 'dia marcado', 'dias marcados'),
+    n(estado.avaliacoes.length, 'avaliação', 'avaliações'),
+  ].join(', ');
 }
 
 // ---------- Treinos e exercícios ----------
@@ -143,6 +176,27 @@ export function acharTreino(estado, id) {
   const t = estado.treinos.find(x => x.id === id);
   if (!t) throw new Error(`Treino ${id} não existe.`);
   return t;
+}
+
+// Cria o próximo treino livre (D, E, F). Devolve null se já existem todos.
+export function adicionarTreino(estado) {
+  const id = TREINOS_IDS.find(x => !estado.treinos.some(t => t.id === x));
+  if (!id) return null;
+  estado.treinos.push(treinoVazio(id));
+  estado.treinos.sort((a, b) => a.id.localeCompare(b.id));
+  return id;
+}
+
+// Os dias já marcados com ele continuam no calendário.
+export function removerTreino(estado, id) {
+  if (TREINOS_FIXOS.includes(id)) throw new Error(`O treino ${id} não pode ser excluído.`);
+  acharTreino(estado, id);
+  estado.treinos = estado.treinos.filter(t => t.id !== id);
+}
+
+export function definirDescanso(estado, segundos) {
+  const s = Number(segundos);
+  estado.descanso = DESCANSOS.includes(s) ? s : DESCANSO_PADRAO;
 }
 
 export function definirFoco(estado, treinoId, foco) {
@@ -173,7 +227,7 @@ function indiceExercicio(treino, exId) {
 
 export function adicionarExercicio(estado, treinoId, dados) {
   const t = acharTreino(estado, treinoId);
-  const ex = { id: gerarId(), ...limparExercicio(dados) };
+  const ex = { id: gerarId(), ...limparExercicio(dados), historico: [] };
   t.exercicios.push(ex);
   return ex;
 }
@@ -181,7 +235,7 @@ export function adicionarExercicio(estado, treinoId, dados) {
 export function editarExercicio(estado, treinoId, exId, dados) {
   const t = acharTreino(estado, treinoId);
   const i = indiceExercicio(t, exId);
-  t.exercicios[i] = { id: exId, ...limparExercicio(dados) };
+  t.exercicios[i] = { id: exId, ...limparExercicio(dados), historico: t.exercicios[i].historico };
   return t.exercicios[i];
 }
 
@@ -207,6 +261,75 @@ export function descricaoSeries(ex) {
   else if (ex.repeticoes) partes.push(`${ex.repeticoes} repetições`);
   if (ex.carga) partes.push(`Carga: ${ex.carga}`);
   return partes.join(' · ');
+}
+
+// ---------- Histórico de cargas ----------
+// Um registro por dia, do mais antigo para o mais novo: [{ data, carga }]
+function limparHistorico(lista) {
+  const porDia = new Map();
+  for (const h of Array.isArray(lista) ? lista : []) {
+    const carga = texto(h?.carga);
+    if (dataValida(h?.data) && carga) porDia.set(h.data, { data: h.data, carga });
+  }
+  return [...porDia.values()].sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_HISTORICO);
+}
+
+export function registrarCarga(ex, data) {
+  ex.historico = limparHistorico([...ex.historico, { data, carga: ex.carga }]);
+}
+
+// "22,5 kg cada lado" -> 22.5; "2 x 10 kg" -> 10; "elástico" -> null
+export function numeroDaCarga(carga) {
+  const t = texto(carga);
+  const m = t.match(/(\d+(?:[.,]\d+)?)\s*kg/i) ?? t.match(/(\d+(?:[.,]\d+)?)/);
+  return m ? parseNumero(m[1]) : null;
+}
+
+// ---------- Modo treino ----------
+// Andamento: { treino, data, feitos: { idDoExercicio: séries feitas }, fim: fim do descanso (ms) ou null }
+export function iniciarAndamento(treino, data) {
+  return { treino, data, feitos: {}, fim: null };
+}
+
+export function normalizarAndamento(obj, estado) {
+  const t = estado.treinos.find(x => x.id === obj?.treino);
+  if (!t || !dataValida(obj.data)) return null;
+  const a = iniciarAndamento(t.id, obj.data);
+  for (const ex of t.exercicios) {
+    const n = Math.trunc(Number(obj.feitos?.[ex.id]));
+    if (n > 0) a.feitos[ex.id] = Math.min(n, totalSeries(ex));
+  }
+  if (Number.isFinite(obj.fim)) a.fim = obj.fim;
+  return a;
+}
+
+// Sem número de séries, o exercício vale como uma marcação só.
+export function totalSeries(ex) {
+  const n = parseInt(ex.series, 10);
+  return n >= 1 ? Math.min(n, 20) : 1;
+}
+
+export const seriesFeitas = (andamento, ex) => Math.min(andamento.feitos[ex.id] ?? 0, totalSeries(ex));
+
+export function mudarSerie(andamento, ex, delta) {
+  andamento.feitos[ex.id] = Math.max(0, Math.min(seriesFeitas(andamento, ex) + delta, totalSeries(ex)));
+}
+
+export function progresso(estado, andamento) {
+  const { exercicios } = acharTreino(estado, andamento.treino);
+  return {
+    total: exercicios.length,
+    completos: exercicios.filter(ex => seriesFeitas(andamento, ex) === totalSeries(ex)).length,
+    iniciados: exercicios.filter(ex => seriesFeitas(andamento, ex) > 0).length,
+  };
+}
+
+// Marca o dia no calendário e guarda a carga dos exercícios feitos.
+export function concluirAndamento(estado, andamento) {
+  marcarDia(estado, andamento.data, andamento.treino);
+  for (const ex of acharTreino(estado, andamento.treino).exercicios) {
+    if (seriesFeitas(andamento, ex) > 0) registrarCarga(ex, andamento.data);
+  }
 }
 
 // ---------- Calendário ----------
@@ -236,10 +359,11 @@ export function mudarMes(ano, mes, delta) {
 
 export function resumoMes(estado, ano, mes) {
   const prefixo = `${ano}-${pad(mes)}-`;
-  const r = { A: 0, B: 0, C: 0, total: 0 };
+  const r = { total: 0 };
+  for (const t of estado.treinos) r[t.id] = 0;
   for (const [data, t] of Object.entries(estado.registros)) {
-    if (data.startsWith(prefixo) && t in r) {
-      r[t]++;
+    if (data.startsWith(prefixo)) {
+      r[t] = (r[t] ?? 0) + 1; // inclui treino já excluído
       r.total++;
     }
   }
@@ -296,6 +420,18 @@ export function avaliacaoAnterior(estado, id) {
   const lista = avaliacoesOrdenadas(estado);
   const i = lista.findIndex(a => a.id === id);
   return i >= 0 ? lista[i + 1] ?? null : null;
+}
+
+// Valores de uma medida ao longo do tempo, do mais antigo para o mais novo.
+export function serieMedida(estado, chave) {
+  return avaliacoesOrdenadas(estado).reverse()
+    .map(av => ({ data: av.data, valor: { ...av, ...calcularComposicao(av) }[chave] ?? null }))
+    .filter(p => p.valor !== null);
+}
+
+// Medidas com pelo menos dois valores: só elas têm evolução para mostrar.
+export function medidasComEvolucao(estado) {
+  return LINHAS_COMPARACAO.filter(l => serieMedida(estado, l.chave).length > 1);
 }
 
 export function linhasComparacao(atual, anterior) {

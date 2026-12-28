@@ -1,18 +1,22 @@
 // Guarda o app no aparelho para funcionar sem internet.
 // Abre sempre pela cópia guardada (rápido na academia) e busca a versão nova
 // em segundo plano: uma atualização publicada aparece na próxima abertura.
-const CACHE = 'meu-treino-v1';
-const ARQUIVOS = ['./', './index.html', './estilo.css', './app.js', './logica.js',
-  './manifest.webmanifest', './icone-180.png', './icone-192.png', './icone-512.png'];
+const CACHE = 'meu-treino-v2';
+const ARQUIVOS = [
+  './', './index.html', './manifest.webmanifest', './css/estilo.css',
+  './js/app.js', './js/logica.js', './js/nuvem.js', './js/cripto.js', './js/conta.js', './js/config.js',
+  './js/grafico.js', './js/descanso.js',
+  './icones/icone-180.png', './icones/icone-192.png', './icones/icone-512.png',
+];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(a => new Request(a, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(chaves =>
-    Promise.all(chaves.filter(k => k !== CACHE).map(k => caches.delete(k)))));
+    Promise.all(chaves.filter(k => k.startsWith('meu-treino-') && k !== CACHE).map(k => caches.delete(k)))));
   self.clients.claim();
 });
 

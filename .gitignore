@@ -1,0 +1,7 @@
+# imagens geradas pelo teste de telas
+previa/
+
+node_modules/
+.env
+.env.*
+*.log
