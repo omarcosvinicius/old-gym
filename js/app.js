@@ -722,6 +722,7 @@ function blocoConta() {
   const apagar = '<button class="botao perigo" data-acao="sair">Sair e apagar deste aparelho</button>';
   if (!sessao || situacao.tipo === 'login') {
     return `
+      <img class="logo" src="icones/logo.png" width="172" height="240" alt="Old Academy">
       <section class="cartao bloco">
         <h2>${usuario ? 'Entre de novo' : 'Guarde seus treinos na nuvem'}</h2>
         <p>${usuario ? 'Seu acesso expirou. Os dados continuam neste aparelho e voltam a sincronizar quando você entrar.'

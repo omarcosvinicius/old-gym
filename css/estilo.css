@@ -61,6 +61,7 @@ button:disabled { opacity: .35; }
 .botao.perigo { color: var(--perigo); }
 .botoes { display: flex; gap: 8px; margin-top: 16px; }
 .botoes .botao { margin-top: 0; }
+.logo { display: block; margin: 0 auto 14px; }
 .vazio, .dica { color: var(--suave); text-align: center; font-size: 14px; }
 .vazio { padding: 28px 0 12px; }
 .lista { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 10px; }

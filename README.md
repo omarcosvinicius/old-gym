@@ -34,6 +34,10 @@ App pessoal de academia (web app instalável no celular).
 
 `index.html`, `sw.js` e `manifest.webmanifest` ficam na raiz: o GitHub Pages abre o app por ela, e o `sw.js` só controla a pasta em que está.
 
+## Ver em tamanho de celular
+
+`npm run celular` abre o app em uma janela do tamanho de um celular (Chrome no Windows), com nuvem simulada e dados de exemplo. Alterou o código? Salve e aperte F5. Ao fechar a janela, os dados do teste são apagados.
+
 ## Segurança
 
 - **Criptografia de ponta a ponta:** os dados são criptografados no aparelho (AES-256-GCM) antes de ir para a nuvem. O servidor só guarda conteúdo ilegível e nunca recebe a senha da pessoa (PBKDF2, 600 mil repetições, separa a senha de login da chave dos dados).
