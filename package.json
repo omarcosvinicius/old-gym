@@ -6,6 +6,7 @@
     "test": "node --test testes/teste_logica.mjs testes/teste_nuvem.mjs testes/teste_conta.mjs testes/teste_celular.mjs",
     "celular": "node testes/celular.mjs",
     "test:tela": "node testes/tela.mjs",
-    "test:tela-treino": "node testes/tela_treino.mjs"
+    "test:tela-treino": "node testes/tela_treino.mjs",
+    "test:tela-abertura": "node testes/tela_abertura.mjs"
   }
 }

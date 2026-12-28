@@ -19,6 +19,7 @@ App pessoal de academia (web app instalável no celular).
 | `css/estilo.css` | visual |
 | `icones/` | ícones do app |
 | `js/app.js` | telas e botões |
+| `js/abertura.js` e `css/abertura.css` | tela de abertura (5 segundos, toque para pular) |
 | `js/logica.js` | regras e cálculos |
 | `js/descanso.js` | contagem do descanso, avisos e tela ligada |
 | `js/grafico.js` | gráfico de linha em SVG |
@@ -30,7 +31,7 @@ App pessoal de academia (web app instalável no celular).
 | `supabase/1-banco.sql` | cria a tabela e as regras de acesso |
 | `supabase/2-teste-seguranca.sql` | confere que uma pessoa não acessa os dados de outra |
 | `supabase/3-senha-esquecida.sql` | cria uma senha provisória sem apagar os dados |
-| `testes/` | testes: `npm test` (regras, nuvem e criptografia) e `npm run test:tela` e `npm run test:tela-treino` (telas no Chrome) |
+| `testes/` | testes: `npm test` (regras, nuvem e criptografia) e `npm run test:tela` `npm run test:tela-treino` e `npm run test:tela-abertura` (telas no Chrome) |
 
 `index.html`, `sw.js` e `manifest.webmanifest` ficam na raiz: o GitHub Pages abre o app por ela, e o `sw.js` só controla a pasta em que está.
 

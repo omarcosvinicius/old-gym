@@ -963,6 +963,8 @@ const abaInicial = location.hash.slice(1);
 if (ABAS[abaInicial]) ui.aba = abaInicial;
 ui.treinando = Boolean(andamento); // o celular pode ter fechado o app no meio do treino
 render();
+// Se o abertura.js não carregou, a tela de abertura ficaria parada na frente do app.
+document.querySelector('#abertura:not([data-ativa])')?.remove();
 if (andamento?.fim) descanso.iniciar(andamento.fim);
 
 sincronizar();

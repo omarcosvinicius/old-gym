@@ -1,0 +1,102 @@
+/* Tela de abertura (ver js/abertura.js). Cada pose dura 1,25 s; a barra é carregada em 2,5 s, duas vezes. */
+.abertura {
+  position: fixed; inset: 0; z-index: 100; overflow: hidden; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+  background: radial-gradient(circle at 50% 46%, #2a2312 0, #0f1216 58%) #0f1216;
+  animation: some .3s 10s forwards; /* garantia: some mesmo se o abertura.js falhar */
+}
+.abertura.saindo { animation: some .3s forwards; }
+@keyframes some { to { opacity: 0; visibility: hidden; } }
+/* Espera as imagens para começar pela primeira pose. */
+.abertura:not(.pronta) .nome, .abertura:not(.pronta) .poses, .abertura:not(.pronta) .barra { visibility: hidden; }
+.abertura:not(.pronta) * { animation: none !important; }
+.abertura .nome { width: min(84vw, 350px, 50vh); height: auto; }
+
+/* Personagem: gira no lugar. Ordem: frente, lado, costas, lado. */
+.poses { position: relative; z-index: 0; width: min(66vw, 270px, 36vh); aspect-ratio: 636 / 885; }
+.poses::before {
+  content: ""; position: absolute; inset: 0 -12%; border-radius: 50%;
+  background: radial-gradient(closest-side, #ffd76a59, #ffd76a00); animation: flash 1.25s ease-out infinite;
+}
+.poses::after { /* sombra no chão */
+  content: ""; position: absolute; left: 18%; right: 18%; bottom: -1.5%; height: 5%; border-radius: 50%; z-index: -1;
+  background: radial-gradient(closest-side, #000c, #0000);
+}
+.poses img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pose { opacity: 0; transform-origin: 50% 50%; animation: 5s infinite; }
+.pose.frente { animation-name: pose-frente; }
+.pose.lado { animation-name: pose-lado; }
+.pose.costas { animation-name: pose-costas; }
+@keyframes pose-frente {
+  0% { opacity: 1; transform: scaleX(.45); animation-timing-function: ease-out; }
+  5% { opacity: 1; transform: scale(1.03); }
+  8%, 20% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+  24.99% { opacity: 1; transform: scaleX(.45); }
+  25%, 100% { opacity: 0; transform: scaleX(.45); }
+}
+@keyframes pose-lado {
+  0%, 24.99% { opacity: 0; transform: scaleX(.45); }
+  25% { opacity: 1; transform: scaleX(.45); animation-timing-function: ease-out; }
+  30% { opacity: 1; transform: scale(1.03); }
+  33%, 45% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+  49.99% { opacity: 1; transform: scaleX(.45); }
+  50%, 74.99% { opacity: 0; transform: scaleX(.45); }
+  75% { opacity: 1; transform: scaleX(.45); animation-timing-function: ease-out; }
+  80% { opacity: 1; transform: scale(1.03); }
+  83%, 95% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+  100% { opacity: 1; transform: scaleX(.45); }
+}
+@keyframes pose-costas {
+  0%, 49.99% { opacity: 0; transform: scaleX(.45); }
+  50% { opacity: 1; transform: scaleX(.45); animation-timing-function: ease-out; }
+  55% { opacity: 1; transform: scale(1.03); }
+  58%, 70% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+  74.99% { opacity: 1; transform: scaleX(.45); }
+  75%, 100% { opacity: 0; transform: scaleX(.45); }
+}
+@keyframes flash { 0% { opacity: .15; } 22% { opacity: 1; } 100% { opacity: .35; } }
+
+/* Loading: a barra sendo carregada. O desenho é o halter da logo, separado em barra e anilhas.
+   Medidas em % de um quadro de 520 x 220; o lado direito é o esquerdo espelhado. */
+.barra { position: relative; width: min(66vw, 270px, 38vh); aspect-ratio: 520 / 220; animation: levanta 2.5s infinite; }
+.barra .inteira, .lado-barra { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lado-barra.direito { transform: scaleX(-1); }
+.barra .p { position: absolute; opacity: 0; animation: 2.5s infinite; }
+.barra .p1 { left: 16.73%; top: 5%; width: 17.88%; animation-name: anilha-1; }
+.barra .p2 { left: 11.73%; top: 5%; width: 17.88%; animation-name: anilha-2; }
+.barra .p3 { left: 8.27%; top: 18%; width: 12.7%; animation-name: anilha-3; }
+/* Entram de dentro para fora e saem na ordem inversa, como em uma barra de verdade. */
+@keyframes anilha-1 {
+  0% { opacity: 0; transform: translateX(-130%); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  5% { opacity: 1; }
+  12%, 82% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+  90% { opacity: 1; }
+  94%, 100% { opacity: 0; transform: translateX(-130%); }
+}
+@keyframes anilha-2 {
+  0%, 10% { opacity: 0; transform: translateX(-110%); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  15% { opacity: 1; }
+  22%, 75% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+  83% { opacity: 1; }
+  87%, 100% { opacity: 0; transform: translateX(-110%); }
+}
+@keyframes anilha-3 {
+  0%, 20% { opacity: 0; transform: translateX(-110%); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  25% { opacity: 1; }
+  32%, 68% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+  76% { opacity: 1; }
+  80%, 100% { opacity: 0; transform: translateX(-110%); }
+}
+/* Um tranco a cada anilha que encosta; depois a barra sobe e volta ao chão. */
+@keyframes levanta {
+  0%, 11.5% { transform: none; } 13% { transform: translateY(2px); } 15%, 21.5% { transform: none; }
+  23% { transform: translateY(2px); } 25%, 31.5% { transform: none; } 33% { transform: translateY(2px); }
+  35%, 38% { transform: none; animation-timing-function: ease-out; }
+  48%, 55% { transform: translateY(-11px); animation-timing-function: ease-in; }
+  62% { transform: translateY(2px); } 64%, 100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .abertura *, .abertura *::before { animation: none !important; }
+  .pose.lado, .barra .p { opacity: 1; }
+}
