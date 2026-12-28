@@ -16,7 +16,7 @@ const nuvem=http.createServer(async(q,r)=>{const h={'Access-Control-Allow-Origin
  if(q.method==='OPTIONS'){r.writeHead(204,h);return r.end()}
  let b='';for await(const c of q)b+=c;
  try{const x=await srv.fetch(API+q.url,{method:q.method,body:b||undefined,headers:{apikey:q.headers.apikey,Authorization:q.headers.authorization}});r.writeHead(x.status,h);r.end(await x.text())}catch{q.socket.destroy()}});
-const T={js:'text/javascript',css:'text/css',html:'text/html',png:'image/png',webp:'image/webp',webmanifest:'application/manifest+json'};
+const T={js:'text/javascript',css:'text/css',html:'text/html',png:'image/png',svg:'image/svg+xml',webp:'image/webp',webmanifest:'application/manifest+json'};
 const app=http.createServer((q,r)=>{let p=q.url.split('?')[0].slice(1)||'index.html';try{if(semCopia&&p==='sw.js')throw 0;let d=readFileSync(R+p);
  if(p==='js/config.js')d=`export const SUPABASE_URL='${API}';export const SUPABASE_CHAVE='k';`;
  if(p==='index.html')d=String(d).replace(/connect-src [^;]*;/,`connect-src 'self' ${API};`);
@@ -37,9 +37,11 @@ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id)esp[m.id](m.result??m.error)
  if(m.method==='Runtime.exceptionThrown')erros.push(m.params.exceptionDetails.exception?.description);
  // Recarregar no meio do download do ícone gera um aviso; quem confere os ícones de verdade é o tela_abertura.mjs.
  if(m.method==='Log.entryAdded'&&m.params.entry.level==='error'&&!/icon from the Manifest/.test(m.params.entry.text))erros.push(m.params.entry.text+' '+(m.params.entry.url??''));
- if(m.method==='Page.javascriptDialogOpening'){console.log('  dialogo:',m.params.message);cmd('Page.handleJavaScriptDialog',{accept:true})}};
-const cmd=(method,params={})=>new Promise(o=>{esp[++n]=o;ws.send(JSON.stringify({id:n,method,params}))});
-const js=async x=>{const r=await cmd('Runtime.evaluate',{expression:`(async()=>{${x}})()`,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception.description);return r.result.value};
+ if(m.method==='Page.javascriptDialogOpening'){erros.push('janela do navegador: '+m.params.message); // o app usa as próprias
+  cmd('Page.handleJavaScriptDialog',{accept:true})}};
+// O Chrome pode perder a resposta de um comando quando a página recarrega: melhor falhar do que esperar para sempre.
+const cmd=(method,params={})=>new Promise((o,erro)=>{const t=setTimeout(()=>erro(Error('o Chrome não respondeu em 15 s: '+(params.expression??method).slice(0,300))),15000);esp[++n]=r=>{clearTimeout(t);o(r)};ws.send(JSON.stringify({id:n,method,params}))});
+const js=async x=>{const r=await cmd('Runtime.evaluate',{expression:`(async()=>{${x}})()`,awaitPromise:true,returnByValue:true});if(!r.result)throw Error(r.message);if(r.exceptionDetails)throw Error(r.exceptionDetails.exception.description);return r.result.value};
 return {ch,perfil,cmd,js,erros};
 }
 
@@ -59,10 +61,11 @@ const clic=a=>js(`document.querySelector('${a}').click()`), aba=a=>clic(`[data-a
 
 // Só começa com o app aberto: com dois testes juntos, o Chrome demora mais para carregar.
 await esperarApp(ch,js);
+const inicio=await js(`const c=document.querySelector('#conteudo').innerText;localStorage.setItem('meu-treino-offline','sim');return c`); // os testes seguem como quem usa sem conta
 // Recarrega e espera o app novo ficar pronto, em vez de confiar em um tempo fixo; depois aguarda mais "ms".
 const recarrega=async(ms=0)=>{await js('window.paginaVelha=true');await cmd('Page.reload');
  for(const ate=Date.now()+20000;!await js("return !window.paginaVelha&&document.readyState==='complete'&&!!document.querySelector('#conteudo')?.children.length").catch(()=>false);await dorme(30))if(Date.now()>ate)throw Error('o app não abriu de novo');
  await dorme(ms)};
 const fechar=()=>{ch.kill();setTimeout(()=>process.exit(),500)};
-return {srv,dorme,erros,cmd,recarrega,js,foto,ok,clic,aba,texto,fechar};
+return {inicio,srv,dorme,erros,cmd,recarrega,js,foto,ok,clic,aba,texto,fechar};
 }

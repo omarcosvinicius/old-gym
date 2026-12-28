@@ -1,5 +1,6 @@
 // Telas do app "Old Academy". As regras ficam em logica.js.
 import * as L from './logica.js';
+import * as R from './resumo.js';
 import { criarCliente, criarSincronizador } from './nuvem.js';
 import { SENHA_MINIMA, criarCofre, criarConta } from './conta.js';
 import * as C from './cripto.js';
@@ -9,7 +10,8 @@ import { SUPABASE_URL, SUPABASE_CHAVE } from './config.js';
 
 const CHAVE = 'meu-treino-dados';
 const CHAVE_ANDAMENTO = 'meu-treino-andamento'; // treino em curso: fica só neste aparelho
-const ABAS = { treinos: 'Treinos', calendario: 'Calendário', avaliacoes: 'Avaliações', dados: 'Conta' };
+const CHAVE_OFFLINE = 'meu-treino-offline'; // a pessoa escolheu usar sem conta
+const ABAS = ['treinos', 'calendario', 'avaliacoes', 'dados'];
 
 const hoje = new Date();
 const ui = { aba: 'treinos', treino: 'A', ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, avaliacao: null, medida: 'peso', treinando: false };
@@ -32,7 +34,7 @@ function guardarNoAparelho() {
   try {
     localStorage.setItem(CHAVE, JSON.stringify(estado));
   } catch {
-    alert('Não foi possível salvar no aparelho. Faça um backup agora.');
+    avisar('Não foi possível salvar no aparelho', 'Faça um backup agora, na aba Conta.');
   }
 }
 
@@ -99,18 +101,17 @@ function sincronizar() {
 }
 
 function perguntarConflito(local, nuvem) {
-  if (!$('#modal').hidden) return null; // não fecha um formulário aberto; pergunta na próxima vez
+  // Não fecha um formulário nem uma confirmação aberta; pergunta na próxima vez.
+  if (!$('#modal').hidden || !$('#aviso').hidden) return null;
   abrirModal(`
     <h2>Qual cópia dos dados vale?</h2>
     <p>Este aparelho e a nuvem têm dados diferentes. A cópia que você não escolher será substituída.</p>
-    <div class="escolha">
-      <button class="botao" data-acao="conflito" data-id="aparelho">Usar a deste aparelho<br><small>${L.resumoDados(local)}</small></button>
-      <button class="botao" data-acao="conflito" data-id="nuvem">Usar a da nuvem<br><small>${L.resumoDados(nuvem)}</small></button>
-    </div>
-    <p class="dica">Na dúvida, exporte antes um backup deste aparelho.</p>
+    <button class="botao vazado" data-acao="conflito" data-id="aparelho">Usar a deste aparelho<small>${L.resumoDados(local)}</small></button>
+    <button class="botao vazado" data-acao="conflito" data-id="nuvem">Usar a da nuvem<small>${L.resumoDados(nuvem)}</small></button>
+    <p class="suave">Na dúvida, exporte antes um backup deste aparelho.</p>
     <div class="botoes">
-      <button class="botao" data-acao="exportar">Exportar backup</button>
-      <button class="botao" data-acao="fechar-modal">Decidir depois</button>
+      <button class="botao vazado" data-acao="exportar">Exportar backup</button>
+      <button class="botao vazado" data-acao="fechar-modal">Decidir depois</button>
     </div>`);
   return new Promise(ok => { responderConflito = ok; });
 }
@@ -118,15 +119,12 @@ function perguntarConflito(local, nuvem) {
 // Formulário de conta: mostra o erro no próprio formulário e trava o botão enquanto espera.
 function formConta({ titulo, explicacao = '', campos, botao, extra = '', aoEnviar }) {
   abrirModal(`
-    <h2>${titulo}</h2>
-    ${explicacao ? `<p class="explica">${explicacao}</p>` : ''}
+    ${cabecalho(titulo)}
+    ${explicacao ? `<p class="suave">${explicacao}</p>` : ''}
     <form id="form-conta">
-      ${campos}
       <p class="erro" role="alert"></p>
-      <div class="botoes">
-        <button type="button" class="botao" data-acao="fechar-modal">Cancelar</button>
-        <button type="submit" class="botao principal">${botao}</button>
-      </div>
+      ${campos}
+      <button type="submit" class="botao">${botao}</button>
       ${extra}
     </form>`);
   const form = $('#form-conta');
@@ -134,15 +132,14 @@ function formConta({ titulo, explicacao = '', campos, botao, extra = '', aoEnvia
     e.preventDefault();
     if (ocupado) return;
     const enviar = form.querySelector('[type=submit]');
-    const erro = form.querySelector('.erro');
     ocupado = true;
     enviar.disabled = true;
     enviar.textContent = 'Aguarde…';
-    erro.textContent = '';
+    mostrarErro(form, '');
     try {
       await aoEnviar(Object.fromEntries(new FormData(form)));
     } catch (err) {
-      erro.textContent = err.message;
+      mostrarErro(form, err.message);
       const codigo = form.querySelector('#campo-codigo');
       if (err.tipo === 'codigo' && codigo) codigo.hidden = false;
     } finally {
@@ -176,7 +173,7 @@ function formEntrar() {
     titulo: 'Entrar',
     campos: campoEmail + campoSenha('senha', 'Senha', 'current-password'),
     botao: 'Entrar',
-    extra: '<button type="button" class="botao texto" data-acao="primeiro-acesso">Primeiro acesso ou esqueci a senha</button>',
+    extra: '<button type="button" class="botao vazado" data-acao="primeiro-acesso">Primeiro acesso ou esqueci a senha</button>',
     aoEnviar: async d => depoisDeEntrar(await conta.entrar(d.email, d.senha)),
   });
 }
@@ -208,7 +205,7 @@ function formTrocarSenha() {
       conferirRepetida(d);
       await conta.trocarSenha(email, d.atual, d.nova);
       fecharModal();
-      alert('Senha trocada.');
+      avisar('Senha trocada', 'Use a senha nova na próxima vez que entrar.');
     },
   });
 }
@@ -228,26 +225,28 @@ function mostrarCodigo(codigo) {
   abrirModal(`
     <h2>Guarde este código</h2>
     <p class="codigo" translate="no">${esc(codigo)}</p>
-    <p class="explica">Se você esquecer a senha, só ele abre os seus dados. <strong>Sem a senha e sem o código, ninguém recupera nada.</strong>
-      Anote em papel ou num gerenciador de senhas. Ele não será mostrado de novo.</p>
+    <p>Se você esquecer a senha, só ele abre os seus dados. <strong>Sem a senha e sem o código, ninguém recupera nada.</strong>
+    </p>
+    <p class="suave">Anote em papel ou num gerenciador de senhas. Ele não será mostrado de novo.</p>
     <div class="botoes">
-      <button class="botao" data-acao="copiar-codigo" data-id="${esc(codigo)}">Copiar</button>
-      <button class="botao principal" data-acao="codigo-guardado">Já guardei</button>
+      <button class="botao vazado" data-acao="copiar-codigo" data-id="${esc(codigo)}">Copiar</button>
+      <button class="botao" data-acao="codigo-guardado">Já guardei</button>
     </div>`);
   $('#modal').dataset.fixo = 'sim'; // tocar fora não fecha
 }
 
 async function sairDaConta() {
   if (sinc.estado().pendente) await sincronizar();
-  const aviso = sinc.estado().pendente
-    ? 'ATENÇÃO: há alterações que ainda NÃO foram para a nuvem e serão PERDIDAS. Sair mesmo assim?'
-    : 'Sair da conta? Os dados saem deste aparelho e continuam na nuvem.';
-  if (!confirm(aviso)) return;
+  const { pendente } = sinc.estado();
+  if (!await confirmar(pendente ? 'Sair e perder alterações?' : 'Sair da conta?', pendente
+    ? 'ATENÇÃO: há alterações que ainda NÃO foram para a nuvem e serão PERDIDAS.'
+    : 'Os dados saem deste aparelho e continuam na nuvem.', 'Sair', true)) return;
   clearTimeout(esperaEnvio);
   const saida = Promise.all([cliente.sair(), cofre.apagar()]);
   sinc.esquecer();
   localStorage.removeItem(CHAVE);
   localStorage.removeItem(CHAVE + '-copia-com-erro');
+  localStorage.removeItem(CHAVE_OFFLINE);
   encerrarAndamento();
   estado = L.estadoInicial();
   ui.avaliacao = null;
@@ -264,6 +263,14 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v, unidade = '') => (v == null ? '—' : `${L.formatarNumero(v)}${unidade ? ' ' + unidade : ''}`);
 const fmtDif = d => (d == null ? '—' : d === 0 ? '0' : (d > 0 ? '+' : '−') + L.formatarNumero(Math.abs(d)));
+
+const cabecalho = titulo => `<div class="linha"><h2>${titulo}</h2><button type="button" class="mini" data-acao="fechar-modal">Fechar</button></div>`;
+
+function mostrarErro(form, texto) {
+  const erro = form.querySelector('.erro');
+  erro.textContent = texto;
+  if (texto) form.closest('.folha').scrollTo(0, 0); // o erro fica no topo da janela
+}
 
 function abrirModal(html) {
   const m = $('#modal');
@@ -282,6 +289,34 @@ function fecharModal() {
   responderConflito = null;
 }
 
+// Avisos e confirmações: ficam por cima de tudo e não desmancham o formulário que estiver aberto.
+// Enquanto a pessoa decide, a sincronização pode trocar os dados: quem chama confere de novo depois.
+let responderAviso = null;
+
+function abrirAviso(titulo, texto, botoes) {
+  responderAviso?.(false);
+  const a = $('#aviso');
+  a.innerHTML = `<div class="folha" role="alertdialog" aria-modal="true" aria-labelledby="aviso-titulo" aria-describedby="aviso-texto">
+    <h2 id="aviso-titulo">${esc(titulo)}</h2><p id="aviso-texto">${esc(texto)}</p><div class="botoes">${botoes}</div></div>`;
+  a.hidden = false;
+  a.querySelector('button').focus();
+  return new Promise(ok => { responderAviso = ok; });
+}
+
+const avisar = (titulo, texto) => abrirAviso(titulo, texto, '<button class="botao" data-acao="aviso-nao">Ok</button>');
+
+const confirmar = (titulo, texto, sim, perigo = false, nao = 'Cancelar') => abrirAviso(titulo, texto, `
+  <button class="botao vazado" data-acao="aviso-nao">${esc(nao)}</button>
+  <button class="botao${perigo ? ' perigo' : ''}" data-acao="aviso-sim">${esc(sim)}</button>`);
+
+function fecharAviso(resposta) {
+  const responder = responderAviso;
+  responderAviso = null;
+  $('#aviso').hidden = true;
+  $('#aviso').innerHTML = '';
+  responder?.(resposta);
+}
+
 // ---------- Desenho das telas ----------
 function render() {
   // Os dados podem ter mudado (nuvem ou backup): o treino em curso só vale se ainda existir.
@@ -289,7 +324,10 @@ function render() {
   if (andamento) andamento = L.normalizarAndamento(andamento, estado);
   if (!andamento) ui.treinando = false;
   manterTelaLigada(ui.treinando);
-  $('#titulo').textContent = ABAS[ui.aba];
+  const inicio = telaInicial();
+  if (inicio) ui.aba = 'dados';
+  $('#abas').hidden = inicio;
+  document.body.dataset.tela = ui.aba; // escolhe a pose do fundo
   document.querySelectorAll('#abas button').forEach(b => {
     const ativa = b.dataset.aba === ui.aba;
     b.classList.toggle('ativa', ativa);
@@ -297,15 +335,17 @@ function render() {
     else b.removeAttribute('aria-current');
   });
   let html;
-  if (ui.aba === 'treinos') html = ui.treinando ? telaTreinando() : telaTreinos();
+  if (inicio) html = telaBoasVindas();
+  else if (ui.aba === 'treinos') html = ui.treinando ? telaTreinando() : telaTreinos();
   else if (ui.aba === 'calendario') html = telaCalendario();
   else if (ui.aba === 'avaliacoes') html = ui.avaliacao ? telaAvaliacao() : telaAvaliacoes();
   else html = telaDados();
   $('#conteudo').innerHTML = html;
+  desenharDescanso();
 }
 
 function trocarAba(aba) {
-  if (!ABAS[aba]) return;
+  if (!ABAS.includes(aba)) return;
   ui.aba = aba;
   ui.avaliacao = null;
   history.replaceState(null, '', '#' + aba);
@@ -314,101 +354,172 @@ function trocarAba(aba) {
 }
 
 // --- Treinos ---
+const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const tituloTreino = t => (t.foco ? esc(t.foco) : `Treino ${t.id}`);
+const acharExercicio = (treino, id) => estado.treinos.find(t => t.id === treino)?.exercicios.find(x => x.id === id);
+
 function telaTreinos() {
   const t = L.acharTreino(estado, ui.treino);
-  const ultimo = t.exercicios.length - 1;
   const ids = estado.treinos.map(x => x.id);
-  const itens = t.exercicios.map((ex, i) => `
-    <li class="cartao exercicio t${t.id}">
-      <div class="ex-topo">
-        <span class="ex-num">${i + 1}</span>
-        <div class="ex-info">
-          <strong>${esc(ex.nome)}</strong>
-          ${L.descricaoSeries(ex) ? `<span class="ex-meta">${esc(L.descricaoSeries(ex))}</span>` : ''}
-          ${ex.obs ? `<p class="ex-obs">${esc(ex.obs)}</p>` : ''}
-        </div>
+  const ultimo = L.ultimoDia(estado, t.id);
+  const itens = t.exercicios.map(ex => {
+    const series = esc(L.descricaoSeries({ ...ex, carga: '' }));
+    return `
+    <li class="exercicio">
+      <div><h3>${esc(ex.nome)}</h3>${series ? `<p class="suave">${series}</p>` : ''}</div>
+      <div class="ex-lado">
+        <button class="bt-carga" data-acao="carga" data-id="${ex.id}"><small>Carga</small><b class="condensado">${esc(ex.carga) || '—'}</b></button>
+        <button class="simbolo" data-acao="menu-exercicio" data-id="${ex.id}" aria-label="Opções de ${esc(ex.nome)}">⋮</button>
       </div>
-      <div class="ex-acoes">
-        ${ex.historico.length ? `<button data-acao="cargas" data-id="${ex.id}">Cargas</button>` : ''}
-        <button data-acao="subir" data-id="${ex.id}" ${i === 0 ? 'disabled' : ''} aria-label="Mover para cima">↑</button>
-        <button data-acao="descer" data-id="${ex.id}" ${i === ultimo ? 'disabled' : ''} aria-label="Mover para baixo">↓</button>
-        <button data-acao="editar-exercicio" data-id="${ex.id}">Editar</button>
-      </div>
-    </li>`).join('');
+      ${ex.obs ? `<p class="ex-obs">${esc(ex.obs)}</p>` : ''}
+    </li>`;
+  }).join('');
+  const numeros = `${contar(t.exercicios.length, 'exercício', 'exercícios')}, ${
+    contar(t.exercicios.reduce((n, ex) => n + L.totalSeries(ex), 0), 'série', 'séries')}.`;
 
   return `
-    <div class="segmentos">
-      ${ids.map(id => `<button class="seg t${id}${id === ui.treino ? ' ativo' : ''}" data-acao="escolher-treino" data-id="${id}" aria-label="Treino ${id}" aria-pressed="${id === ui.treino}">${ids.length > 3 ? id : `Treino ${id}`}</button>`).join('')}
-      ${ids.length < L.TREINOS_IDS.length ? '<button class="seg mais" data-acao="novo-treino" aria-label="Criar mais um treino">+</button>' : ''}
+    <div class="letras condensado">
+      ${ids.map(id => `<button class="t${id}${id === ui.treino ? ' ativo' : ''}" data-acao="escolher-treino" data-id="${id}" aria-label="Treino ${id}" aria-pressed="${id === ui.treino}">${id}</button>`).join('')}
+      ${ids.length < L.TREINOS_IDS.length ? '<button data-acao="novo-treino" aria-label="Criar mais um treino">+</button>' : ''}
     </div>
-    <label class="cartao foco">
-      <span>Foco do treino ${t.id}</span>
-      <input id="foco" value="${esc(t.foco)}" placeholder="Ex.: Peito, ombro e tríceps" maxlength="80">
-    </label>
+    <div class="linha"><h1>${tituloTreino(t)}</h1><button class="mini" data-acao="editar-treino">Editar</button></div>
+    ${itens ? `<p class="suave">${numeros}${ultimo ? ` Último treino ${t.id}: ${L.dataBR(ultimo).slice(0, 5)}` : ''}</p>` : ''}
     ${andamento
-      ? `<button class="botao grande iniciar t${andamento.treino}" data-acao="continuar-treino">Continuar treino ${andamento.treino}</button>`
-      : itens ? `<button class="botao grande iniciar t${t.id}" data-acao="iniciar-treino">Iniciar treino ${t.id}</button>` : ''}
+      ? `<button class="botao" data-acao="continuar-treino">Continuar treino ${andamento.treino}</button>`
+      : itens ? `<button class="botao" data-acao="iniciar-treino">Iniciar treino ${t.id}</button>` : ''}
     ${itens
       ? `<ol class="lista">${itens}</ol>`
-      : `<p class="vazio">Nenhum exercício no Treino ${t.id}.<br>Toque em “Adicionar exercício”.</p>`}
-    <button class="botao principal" data-acao="novo-exercicio">+ Adicionar exercício</button>
-    ${L.TREINOS_FIXOS.includes(t.id) ? '' : `<button class="botao perigo" data-acao="excluir-treino">Excluir treino ${t.id}</button>`}`;
+      : `<p class="vazio">Nenhum exercício no treino ${t.id}.<br>Toque em “Adicionar exercício”.</p>`}
+    <button class="botao vazado" data-acao="novo-exercicio">Adicionar exercício</button>`;
+}
+
+function formTreino() {
+  const t = L.acharTreino(estado, ui.treino);
+  abrirModal(`
+    ${cabecalho(`Editar treino ${t.id}`)}
+    <form id="form-treino">
+      <p class="erro" role="alert"></p>
+      <label>Foco do treino<input name="foco" value="${esc(t.foco)}" placeholder="Ex.: Peito, ombro e tríceps" maxlength="80" autocomplete="off"></label>
+      <button type="submit" class="botao">Salvar</button>
+      ${L.TREINOS_FIXOS.includes(t.id) ? '' : `<button type="button" class="botao perigo" data-acao="excluir-treino">Excluir treino ${t.id}</button>`}
+    </form>`);
+  aoSalvar('#form-treino', d => L.definirFoco(estado, t.id, d.foco));
+}
+
+// Formulário simples: grava, fecha e redesenha; se a regra recusar, mostra o erro na janela.
+function aoSalvar(seletor, gravar) {
+  const form = $(seletor);
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    try {
+      gravar(Object.fromEntries(new FormData(form)));
+    } catch (err) {
+      mostrarErro(form, err.message);
+      return;
+    }
+    salvar();
+    fecharModal();
+    render();
+  });
+}
+
+function menuExercicio(id) {
+  const lista = L.acharTreino(estado, ui.treino).exercicios;
+  const i = lista.findIndex(x => x.id === id);
+  if (i < 0) return;
+  abrirModal(`
+    ${cabecalho(esc(lista[i].nome))}
+    <p class="suave">Exercício ${i + 1} de ${lista.length}</p>
+    <div class="menu">
+      <button data-acao="subir" data-id="${id}" ${i === 0 ? 'disabled' : ''}><b>↑</b>Mover para cima</button>
+      <button data-acao="descer" data-id="${id}" ${i === lista.length - 1 ? 'disabled' : ''}><b>↓</b>Mover para baixo</button>
+      <button data-acao="editar-exercicio" data-id="${id}"><b>✎\uFE0E</b>Editar exercício</button>
+    </div>`);
 }
 
 // --- Modo treino ---
+function itemTreinando(ex) {
+  const s = andamento.situacao[ex.id];
+  const series = L.descricaoSeries({ ...ex, carga: '' });
+  if (s === 'feito') {
+    return `<li class="exercicio feito">
+      <div><h3>${esc(ex.nome)}</h3><p class="suave">${esc([series, ex.carga].filter(Boolean).join(', ')) || 'Concluído'}</p></div>
+      <div class="ex-lado"><button class="mini" data-acao="refazer-exercicio" data-id="${ex.id}">Desfazer</button><span class="selo" role="img" aria-label="Concluído">✓</span></div>
+    </li>`;
+  }
+  if (s === 'pulado') {
+    return `<li class="exercicio pulado">
+      <div><h3>${esc(ex.nome)}</h3><p class="suave">Pulado hoje</p></div>
+      <button class="mini" data-acao="refazer-exercicio" data-id="${ex.id}">Fazer agora</button>
+    </li>`;
+  }
+  return `<li class="exercicio">
+    <div><h3>${esc(ex.nome)}</h3>${series ? `<p class="suave">${esc(series)}</p>` : ''}</div>
+    <button class="concluir condensado" data-acao="concluir-exercicio" data-id="${ex.id}">Concluir</button>
+    ${ex.obs ? `<p class="ex-obs">${esc(ex.obs)}</p>` : ''}
+    <div class="ex-pe">
+      <label class="carga"><small>Carga</small><input data-carga="${ex.id}" value="${esc(ex.carga)}" placeholder="Ex.: 20 kg" autocomplete="off" enterkeyhint="done"></label>
+      <button class="mini" data-acao="pular-exercicio" data-id="${ex.id}">Pular</button>
+    </div>
+  </li>`;
+}
+
 function telaTreinando() {
   const t = L.acharTreino(estado, andamento.treino);
   const p = L.progresso(estado, andamento);
-  const itens = t.exercicios.map((ex, i) => {
-    const total = L.totalSeries(ex);
-    const feitas = L.seriesFeitas(andamento, ex);
-    const completo = feitas === total;
-    const serie = total > 1 ? `Concluir série ${feitas + 1} de ${total}` : 'Concluir';
-    return `
-    <li class="cartao exercicio t${t.id}${completo ? ' completo' : ''}">
-      <div class="ex-topo">
-        <span class="ex-num">${completo ? '✓' : i + 1}</span>
-        <div class="ex-info">
-          <strong>${esc(ex.nome)}</strong>
-          ${L.descricaoSeries({ ...ex, carga: '' }) ? `<span class="ex-meta">${esc(L.descricaoSeries({ ...ex, carga: '' }))}</span>` : ''}
-          ${ex.obs ? `<p class="ex-obs">${esc(ex.obs)}</p>` : ''}
-        </div>
-      </div>
-      <label class="carga">Carga<input data-carga="${ex.id}" value="${esc(ex.carga)}" placeholder="Ex.: 20 kg" autocomplete="off" enterkeyhint="done"></label>
-      <div class="botoes">
-        ${feitas ? `<button class="botao" data-acao="desfazer-serie" data-id="${ex.id}">Desfazer</button>` : ''}
-        ${completo ? '' : `<button class="botao grande t${t.id}" data-acao="fazer-serie" data-id="${ex.id}">${serie}</button>`}
-      </div>
-    </li>`;
-  }).join('');
+  const texto = p.faltam && !p.pulados
+    ? `${p.feitos} de ${contar(p.total, 'exercício concluído', 'exercícios concluídos')}`
+    : [contar(p.feitos, 'concluído', 'concluídos'), p.pulados && contar(p.pulados, 'pulado', 'pulados'), p.faltam && `${p.faltam} por fazer`].filter(Boolean).join(', ');
+  const travado = p.faltam ? `${p.faltam === 1 ? 'Falta' : 'Faltam'} ${contar(p.faltam, 'exercício', 'exercícios')}`
+    : p.feitos ? '' : 'Conclua pelo menos 1 exercício';
   return `
-    <button class="voltar" data-acao="ver-ficha">‹ Ver a ficha</button>
-    <h2 class="data-av">Treino ${t.id}${t.foco ? ` · ${esc(t.foco)}` : ''}</h2>
-    <p class="progresso" role="status">${p.completos} de ${p.total} exercício${p.total === 1 ? '' : 's'} feito${p.total === 1 ? '' : 's'}</p>
-    <label class="cartao foco">
-      <span>Descanso entre as séries</span>
-      <select id="tempo-descanso">${L.DESCANSOS.map(s =>
-        `<option value="${s}"${s === estado.descanso ? ' selected' : ''}>${s % 60 ? `${s} segundos` : `${s / 60} minuto${s === 60 ? '' : 's'}`}</option>`).join('')}</select>
-    </label>
-    <ol class="lista">${itens}</ol>
-    <button class="botao principal" data-acao="concluir-treino">Concluir treino</button>
-    <button class="botao perigo" data-acao="cancelar-treino">Cancelar treino</button>`;
+    <button class="mini" data-acao="ver-ficha">‹ Ver a ficha</button>
+    <h1>Treino ${t.id}</h1>
+    <p class="suave" role="status">${texto}</p>
+    <div class="trilho" aria-hidden="true">${t.exercicios.map(ex => `<i class="${andamento.situacao[ex.id] ?? ''}"></i>`).join('')}</div>
+    <ol class="lista">${t.exercicios.map(itemTreinando).join('')}</ol>
+    <button class="botao${travado ? ' travado' : ''}" data-acao="concluir-treino" ${travado ? 'disabled' : ''}>${travado || 'Concluir treino'}</button>
+    <button class="mini cancelar" data-acao="cancelar-treino">Cancelar treino</button>`;
 }
 
+// Descanso: só começa quando a pessoa toca em "Descansar".
+let contagem = { texto: null, acabou: false };
+let duracaoDescanso = 0; // segundos, para a barrinha; zerado ao reabrir o app
+
 const descanso = criarDescanso((texto, acabou) => {
-  const barra = $('#descanso');
-  barra.hidden = texto === null;
-  barra.classList.toggle('acabou', Boolean(acabou));
-  document.body.classList.toggle('com-descanso', texto !== null);
-  if (texto === null) return;
-  $('#descanso-tempo').textContent = texto;
-  $('#descanso-rotulo').hidden = Boolean(acabou);
-  $('#descanso [data-acao=mais-descanso]').hidden = Boolean(acabou);
-  $('#descanso [data-acao=pular-descanso]').textContent = acabou ? 'Ok' : 'Pular';
+  contagem = { texto, acabou: Boolean(acabou) };
+  desenharDescanso();
 });
 
-function descansarAte(fim) {
+function desenharDescanso() {
+  const { texto, acabou } = contagem;
+  const contando = texto !== null;
+  const visivel = contando || (ui.aba === 'treinos' && ui.treinando);
+  const barra = $('#descanso');
+  barra.hidden = !visivel;
+  barra.classList.toggle('acabou', acabou);
+  document.body.classList.toggle('com-descanso', visivel);
+  $('#descanso [data-acao=descansar]').hidden = contando;
+  $('#tempo-descanso').hidden = contando;
+  $('#tempo-descanso').value = estado.descanso;
+  $('#descanso p').hidden = !contando;
+  $('#descanso .gasto').toggleAttribute('hidden', !contando || acabou);
+  $('#descanso-rotulo').hidden = acabou;
+  $('#descanso-tempo').textContent = texto ?? '';
+  $('#descanso [data-acao=mais-descanso]').hidden = !contando || acabou;
+  const parar = $('#descanso [data-acao=parar-descanso]');
+  parar.hidden = !contando;
+  parar.textContent = acabou ? 'Ok' : 'Parar';
+  if (contando && andamento?.fim) {
+    const falta = Math.max(0, (andamento.fim - Date.now()) / 1000);
+    duracaoDescanso ||= Math.max(estado.descanso, falta);
+    $('#descanso-barra').setAttribute('width', Math.min(100, falta / duracaoDescanso * 100).toFixed(1));
+  }
+}
+
+function descansarAte(fim, duracao = 0) {
   if (!andamento) return;
+  duracaoDescanso = duracao;
   andamento.fim = fim;
   guardarAndamento(andamento);
   if (fim) descanso.iniciar(fim);
@@ -421,38 +532,24 @@ function encerrarAndamento() {
   descanso.parar();
 }
 
-function mudarSerie(id, delta) {
-  const ex = L.acharTreino(estado, andamento.treino).exercicios.find(x => x.id === id);
-  L.mudarSerie(andamento, ex, delta);
-  const p = L.progresso(estado, andamento);
-  descansarAte(delta > 0 && p.completos < p.total ? Date.now() + estado.descanso * 1000 : null);
+function mudarSituacao(id, nova) {
+  L.definirSituacao(andamento, id, nova);
+  guardarAndamento(andamento);
   render();
 }
 
-function mudarCarga(id, carga) {
-  const ex = L.acharTreino(estado, andamento.treino).exercicios.find(x => x.id === id);
-  if (!ex) return;
-  L.editarExercicio(estado, andamento.treino, id, { ...ex, carga });
-  salvar();
-}
-
-function concluirTreino() {
+async function concluirTreino() {
   const { treino, data } = andamento;
-  const p = L.progresso(estado, andamento);
-  if (!p.iniciados) {
-    alert('Marque pelo menos uma série antes de concluir.');
-    return;
-  }
-  const falta = p.total - p.completos;
-  if (falta && !confirm(`${falta === 1 ? 'Falta 1 exercício' : `Faltam ${falta} exercícios`} para completar. Concluir mesmo assim?`)) return;
   const marcado = estado.registros[data];
-  if (marcado && marcado !== treino && !confirm(`O dia ${L.dataBR(data)} já está marcado com o treino ${marcado}. Trocar para o ${treino}?`)) return;
+  if (marcado && marcado !== treino && !await confirmar(`Trocar para o treino ${treino}?`,
+    `O dia ${L.dataBR(data)} já está marcado com o treino ${marcado}.`, 'Trocar')) return;
+  if (andamento?.treino !== treino) return;
   L.concluirAndamento(estado, andamento);
   encerrarAndamento();
   salvar();
   render();
   window.scrollTo(0, 0);
-  alert(`Treino ${treino} concluído e marcado no calendário.`);
+  avisar(`Treino ${treino} concluído!`, `Marcado no calendário. Nesta semana: ${R.treinosDaSemana(estado, data)} de ${estado.meta}.`);
 }
 
 // --- Gráficos ---
@@ -472,116 +569,155 @@ function escolherPonto(ponto) {
   graf.querySelector('.graf-valor').textContent = ponto.dataset.ponto;
 }
 
-function verCargas(id) {
-  const ex = L.acharTreino(estado, ui.treino).exercicios.find(x => x.id === id);
+function janelaCarga(id) {
+  const ex = acharExercicio(ui.treino, id);
+  if (!ex) return;
   const pontos = ex.historico.map(h => ({ data: h.data, valor: L.numeroDaCarga(h.carga) })).filter(p => p.valor !== null);
   abrirModal(`
-    <h2>Cargas · ${esc(ex.nome)}</h2>
-    ${pontos.length > 1 ? cartaoGrafico(pontos, { rotulo: 'Carga', unidade: '' }) : ''}
-    <table class="comparacao"><thead><tr><th>Dia</th><th>Carga</th></tr></thead>
-      <tbody>${[...ex.historico].reverse().map(h => `<tr><td>${L.dataBR(h.data)}</td><td>${esc(h.carga)}</td></tr>`).join('')}</tbody></table>
-    <div class="botoes"><button class="botao" data-acao="fechar-modal">Fechar</button></div>`);
+    ${cabecalho(esc(ex.nome))}
+    <form id="form-carga">
+      <p class="erro" role="alert"></p>
+      <label>Carga atual<input class="grande condensado" name="carga" value="${esc(ex.carga)}" placeholder="Ex.: 20 kg" autocomplete="off" enterkeyhint="done"></label>
+      <button type="submit" class="botao">Salvar carga</button>
+    </form>
+    <div class="historico">
+      <h3>Últimos treinos</h3>
+      ${pontos.length > 1 ? cartaoGrafico(pontos, { rotulo: 'Carga', unidade: '' }) : ''}
+      ${[...ex.historico].reverse().map(h => `<p><span>${L.dataBR(h.data)}</span>${h.pulado ? '<span class="suave">pulado</span>' : `<strong>${esc(h.carga)}</strong>`}</p>`).join('')
+        || '<p class="suave">As cargas aparecem aqui quando você concluir um treino.</p>'}
+    </div>`);
+  const treino = ui.treino;
+  aoSalvar('#form-carga', d => L.definirCarga(estado, treino, id, d.carga));
 }
 
 function formExercicio(ex) {
+  const treino = ui.treino;
   abrirModal(`
-    <h2>${ex ? 'Editar exercício' : 'Novo exercício'} · Treino ${ui.treino}</h2>
+    ${cabecalho(ex ? 'Editar exercício' : `Novo exercício no treino ${treino}`)}
     <form id="form-ex">
+      <p class="erro" role="alert"></p>
       <label>Exercício<input name="nome" value="${esc(ex?.nome)}" placeholder="Ex.: Supino reto" autocomplete="off"></label>
       <div class="duas">
         <label>Séries<input name="series" inputmode="numeric" value="${esc(ex?.series)}" placeholder="4" autocomplete="off"></label>
         <label>Repetições<input name="repeticoes" value="${esc(ex?.repeticoes)}" placeholder="10 ou 8-12" autocomplete="off"></label>
       </div>
-      <label>Carga <small>(opcional)</small><input name="carga" value="${esc(ex?.carga)}" placeholder="Ex.: 20 kg" autocomplete="off"></label>
+      <label>Carga (opcional)<input name="carga" value="${esc(ex?.carga)}" placeholder="Ex.: 20 kg" autocomplete="off"></label>
       <label>Observação<textarea name="obs" rows="3" placeholder="Ex.: descer devagar, banco na posição 3">${esc(ex?.obs)}</textarea></label>
-      <div class="botoes">
-        ${ex ? `<button type="button" class="botao perigo" data-acao="excluir-exercicio" data-id="${ex.id}">Excluir</button>` : ''}
-        <button type="button" class="botao" data-acao="fechar-modal">Cancelar</button>
-        <button type="submit" class="botao principal">Salvar</button>
-      </div>
+      <button type="submit" class="botao">Salvar</button>
+      ${ex ? `<button type="button" class="botao perigo" data-acao="excluir-exercicio" data-id="${ex.id}">Excluir exercício</button>` : ''}
     </form>`);
-
-  const form = $('#form-ex');
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const dados = Object.fromEntries(new FormData(form));
-    try {
-      if (ex) L.editarExercicio(estado, ui.treino, ex.id, dados);
-      else L.adicionarExercicio(estado, ui.treino, dados);
-      salvar();
-      fecharModal();
-      render();
-    } catch (err) {
-      alert(err.message);
-    }
-  });
+  aoSalvar('#form-ex', d => (ex ? L.editarExercicio(estado, treino, ex.id, d) : L.adicionarExercicio(estado, treino, d)));
 }
 
 // --- Calendário ---
+const blocoResumo = (r, pe = '') => `<section class="resumo" role="status">
+  <h2>${esc(r.frase)}</h2>
+  ${r.detalhes.length ? `<p>${esc(r.detalhes.join(' '))}</p>` : ''}
+  ${pe}
+</section>`;
+
+function resumoDoCalendario(hojeISO) {
+  const r = R.resumoDoMes(estado, ui.ano, ui.mes, hojeISO);
+  if (!r) return '';
+  if (!r.semana) return blocoResumo(r);
+  const { feitos, meta } = r.semana;
+  const tracos = Array.from({ length: meta }, (_, i) => `<i class="${i < feitos ? 'feito' : ''}"></i>`).join('');
+  return blocoResumo(r, `<div class="linha">
+    <p class="na-semana">Esta semana <span aria-hidden="true">${tracos}</span> ${feitos} de ${meta}</p>
+    <button class="mini" data-acao="meta">Meta: ${meta}</button>
+  </div>`);
+}
+
 function telaCalendario() {
   const hojeISO = L.dataISO(new Date());
-  const r = L.resumoMes(estado, ui.ano, ui.mes);
+  const { total, ...porTreino } = L.resumoMes(estado, ui.ano, ui.mes);
+  const maior = Math.max(...Object.values(porTreino), 1);
   const celulas = L.gradeDoMes(ui.ano, ui.mes).map(c => {
-    if (!c) return '<span class="dia vazio"></span>';
+    if (!c) return '<span></span>';
     const t = estado.registros[c.data];
     const classes = ['dia', c.data === hojeISO ? 'hoje' : '', t ? `feito t${t}` : ''].join(' ').trim();
     return `<button class="${classes}" data-acao="dia" data-data="${c.data}"><span>${c.dia}</span>${t ? `<b>${t}</b>` : ''}</button>`;
   }).join('');
+  const barras = Object.keys(porTreino).sort().map(id => `<p class="t${id}"><b>${id}</b>
+    <svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="${Math.round(porTreino[id] / maior * 100)}" height="1"/></svg>
+    <strong>${porTreino[id]}</strong></p>`).join('');
 
   return `
-    <div class="mes-nav">
-      <button data-acao="mes" data-delta="-1" aria-label="Mês anterior">‹</button>
-      <strong>${L.MESES[ui.mes - 1]} ${ui.ano}</strong>
-      <button data-acao="mes" data-delta="1" aria-label="Próximo mês">›</button>
+    <div class="linha">
+      <button class="simbolo" data-acao="mes" data-delta="-1" aria-label="Mês anterior">‹</button>
+      <h1>${L.MESES[ui.mes - 1]} ${ui.ano}</h1>
+      <button class="simbolo" data-acao="mes" data-delta="1" aria-label="Próximo mês">›</button>
     </div>
-    <div class="semana">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<span>${d}</span>`).join('')}</div>
-    <div class="grade">${celulas}</div>
-    <div class="cartao resumo">
-      ${Object.keys(r).filter(k => k !== 'total').sort().map(id => `<div class="t${id}"><span class="bolinha">${id}</span> ${r[id]}×</div>`).join('')}
-      <div class="total"><strong>${r.total}</strong> treino${r.total === 1 ? '' : 's'} no mês</div>
-    </div>
-    <p class="dica">Toque num dia para marcar o treino feito.</p>`;
+    <div class="grade">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<small>${d}</small>`).join('')}${celulas}</div>
+    ${resumoDoCalendario(hojeISO)}
+    <div class="totais">
+      <p><strong class="condensado">${total}</strong>treino${total === 1 ? '' : 's'} no mês</p>
+      <div class="barras">${barras}</div>
+    </div>`;
+}
+
+function formMeta() {
+  abrirModal(`
+    ${cabecalho('Sua meta semanal')}
+    <p class="suave">Quantos treinos, no mínimo, você quer fazer por semana? Dá para mudar quando quiser.</p>
+    <form id="form-meta">
+      <p class="erro" role="alert"></p>
+      <div class="metas condensado">${L.METAS.map(n =>
+        `<label><input type="radio" name="meta" value="${n}"${n === estado.meta ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
+      <button type="submit" class="botao">Salvar meta</button>
+    </form>`);
+  aoSalvar('#form-meta', d => L.definirMeta(estado, d.meta));
 }
 
 function escolherTreinoDoDia(data) {
   const atual = estado.registros[data];
-  const botoes = estado.treinos.map(({ id }) => {
-    const foco = L.acharTreino(estado, id).foco;
-    return `<button class="botao grande t${id}${atual === id ? ' marcado' : ''}" data-acao="marcar" data-data="${data}" data-id="${id}">
-      Treino ${id}${foco ? `<small>${esc(foco)}</small>` : ''}</button>`;
-  }).join('');
   abrirModal(`
-    <h2>Treino de ${L.dataBR(data)}</h2>
-    <div class="escolha">${botoes}</div>
-    <div class="botoes">
-      ${atual ? `<button class="botao perigo" data-acao="marcar" data-data="${data}" data-id="">Desmarcar</button>` : ''}
-      <button class="botao" data-acao="fechar-modal">Cancelar</button>
-    </div>`);
+    ${cabecalho(`Treino de ${L.dataBR(data)}`)}
+    <div class="menu">${estado.treinos.map(t => `<button class="t${t.id}${atual === t.id ? ' marcado' : ''}" data-acao="marcar" data-data="${data}" data-id="${t.id}">
+      <b class="letra">${t.id}</b>${tituloTreino(t)}</button>`).join('')}</div>
+    ${atual ? `<button class="botao perigo" data-acao="marcar" data-data="${data}" data-id="">Desmarcar o dia</button>` : ''}`);
 }
 
 // --- Avaliações ---
 function telaAvaliacoes() {
-  const itens = L.avaliacoesOrdenadas(estado).map(av => {
-    const c = L.calcularComposicao(av);
-    return `<li><button class="cartao avaliacao" data-acao="abrir-avaliacao" data-id="${av.id}">
-      <strong>${L.dataBR(av.data)}</strong>
-      <span>Peso ${fmt(av.peso, 'kg')} · Gordura ${fmt(c.percGordura, '%')} · Massa magra ${fmt(c.massaMagra, 'kg')}</span>
+  const lista = L.avaliacoesOrdenadas(estado);
+  const itens = lista.map(av => {
+    const { percGordura } = L.calcularComposicao(av);
+    const partes = [av.peso != null && fmt(av.peso, 'kg'), percGordura != null && `${fmt(percGordura, '%')} de gordura`].filter(Boolean);
+    return `<li><button class="avaliacao" data-acao="abrir-avaliacao" data-id="${av.id}">
+      <span><h3>${L.dataBR(av.data)}</h3><small>${partes.join(', ') || 'Só medidas'}</small></span>
     </button></li>`;
   }).join('');
   return `
-    <button class="botao principal" data-acao="nova-avaliacao">+ Nova avaliação</button>
-    ${cartaoEvolucao()}
-    ${itens ? `<ul class="lista">${itens}</ul>` : '<p class="vazio">Nenhuma avaliação registrada.</p>'}`;
+    <h1>Avaliações</h1>
+    ${lista.length ? ultimaAvaliacao(lista[0], lista[1]) : '<p class="vazio">Nenhuma avaliação registrada.</p>'}
+    <button class="botao" data-acao="nova-avaliacao">Nova avaliação</button>
+    ${blocoEvolucao()}
+    ${itens ? `<ul class="lista">${itens}</ul>` : ''}`;
 }
 
-function cartaoEvolucao() {
+function ultimaAvaliacao(av, anterior) {
+  const linhas = L.linhasComparacao(av, anterior);
+  const numero = (chave, rotulo) => {
+    const l = linhas.find(x => x.chave === chave);
+    const unidade = l.unidade === 'kg' ? ' kg' : '';
+    return `<div>${rotulo}<strong class="condensado">${fmt(l.atual, l.unidade)}</strong>${l.diferenca == null ? '' : `<small>${fmtDif(l.diferenca)}${unidade}</small>`}</div>`;
+  };
+  const r = R.resumoAvaliacao(av, anterior);
+  return `
+    <p class="suave">Última: ${L.dataBR(av.data)}${anterior ? `, comparada com ${L.dataBR(anterior.data)}` : ''}</p>
+    <div class="medidas">${numero('peso', 'Peso')}${numero('percGordura', 'Gordura')}${numero('massaMagra', 'Massa magra')}</div>
+    ${blocoResumo({ ...r, detalhes: r.detalhes.slice(0, 1) })}`;
+}
+
+function blocoEvolucao() {
   const medidas = L.medidasComEvolucao(estado);
   if (!medidas.length) return '';
   const medida = medidas.find(m => m.chave === ui.medida) ?? medidas[0];
-  return `<section class="cartao evolucao">
-    <label class="foco"><span>Evolução</span>
-      <select id="medida">${medidas.map(m => `<option value="${m.chave}"${m === medida ? ' selected' : ''}>${m.rotulo}</option>`).join('')}</select>
-    </label>
+  return `<section class="evolucao">
+    <div class="linha"><h2>Evolução</h2>
+      <select id="medida" aria-label="Medida">${medidas.map(m => `<option value="${m.chave}"${m === medida ? ' selected' : ''}>${m.rotulo}</option>`).join('')}</select>
+    </div>
     ${cartaoGrafico(L.serieMedida(estado, medida.chave), medida)}
   </section>`;
 }
@@ -599,22 +735,25 @@ function telaAvaliacao() {
     if (l.secao !== secao) {
       if (secao) html += '</tbody></table>';
       secao = l.secao;
-      html += `<h3>${secao}</h3><table class="comparacao"><thead><tr><th></th><th>Atual</th>${ant ? '<th>Anterior</th><th>Dif.</th>' : ''}</tr></thead><tbody>`;
+      html += `<h3 class="grupo">${secao}</h3><table class="comparacao"><thead><tr><th></th><th>Atual</th>${ant ? '<th>Anterior</th><th>Dif.</th>' : ''}</tr></thead><tbody>`;
     }
-    html += `<tr><td>${l.rotulo}${l.calculado ? ' <small>(calc.)</small>' : ''}</td><td>${fmt(l.atual, l.unidade)}</td>${
+    html += `<tr><td>${l.rotulo}</td><td>${fmt(l.atual, l.unidade)}</td>${
       ant ? `<td>${fmt(l.anterior, l.unidade)}</td><td>${fmtDif(l.diferenca)}</td>` : ''}</tr>`;
   }
   html += '</tbody></table>';
+  const resumo = R.resumoAvaliacao(av, ant);
 
   return `
-    <button class="voltar" data-acao="voltar">‹ Avaliações</button>
-    <h2 class="data-av">Avaliação de ${L.dataBR(av.data)}</h2>
-    <p class="dica">${ant ? `Comparando com a de ${L.dataBR(ant.data)}.` : 'Primeira avaliação: ainda não há com o que comparar.'}</p>
+    <button class="mini" data-acao="voltar">‹ Avaliações</button>
+    <h1>${L.dataBR(av.data)}</h1>
+    <p class="suave">${ant ? `Comparando com a de ${L.dataBR(ant.data)}.` : 'Primeira avaliação: ainda não há com o que comparar.'}</p>
+    ${blocoResumo(resumo, `${resumo.conselho ? `<p>${esc(resumo.conselho)}</p>` : ''}
+      ${ant ? '<p class="suave">É uma estimativa pelos números digitados. Converse com o seu professor sobre o resultado.</p>' : ''}`)}
     ${html}
-    ${av.obs ? `<h3>Observações</h3><p class="cartao obs">${esc(av.obs)}</p>` : ''}
+    ${av.obs ? `<h3 class="grupo">Observações</h3><p class="obs">${esc(av.obs)}</p>` : ''}
     <div class="botoes">
       <button class="botao perigo" data-acao="excluir-avaliacao" data-id="${av.id}">Excluir</button>
-      <button class="botao principal" data-acao="editar-avaliacao" data-id="${av.id}">Editar</button>
+      <button class="botao" data-acao="editar-avaliacao" data-id="${av.id}">Editar</button>
     </div>`;
 }
 
@@ -623,27 +762,27 @@ function formAvaliacao(av) {
     <input name="${c.chave}" inputmode="decimal" autocomplete="off" value="${esc(L.paraCampo(av?.[c.chave]))}"></label>`;
 
   abrirModal(`
-    <h2>${av ? 'Editar' : 'Nova'} avaliação</h2>
+    ${cabecalho(`${av ? 'Editar' : 'Nova'} avaliação`)}
     <form id="form-av" novalidate>
+      <p class="erro" role="alert"></p>
       <label>Data<input type="date" name="data" value="${esc(av?.data ?? L.dataISO(new Date()))}"></label>
-      <h3>Composição corporal</h3>
+      <h3 class="grupo">Composição corporal</h3>
       <div class="duas">${L.CAMPOS_BASICOS.map(campo).join('')}</div>
-      <h4>Dobras cutâneas</h4>
+      <h3 class="grupo">Dobras cutâneas</h3>
       <div class="duas">${L.DOBRAS.map(campo).join('')}</div>
-      <div class="cartao calculados">
-        <div><span>Soma das dobras</span><strong id="c-soma">—</strong></div>
-        <label>% Gordura<input name="percGordura" id="c-perc" inputmode="decimal" autocomplete="off" value="${esc(L.paraCampo(av?.percGordura))}"></label>
-        <div><span>Peso gordo</span><strong id="c-pg">—</strong></div>
-        <div><span>Massa magra</span><strong id="c-mm">—</strong></div>
+      <div class="calculados">
+        <div><span>Soma das dobras</span><strong class="condensado" id="c-soma">—</strong></div>
+        <div><span>Peso gordo</span><strong class="condensado" id="c-pg">—</strong></div>
+        <div><span>Massa magra</span><strong class="condensado" id="c-mm">—</strong></div>
       </div>
-      <p class="dica">O % de gordura é calculado pelo protocolo de Faulkner (4 dobras).
-        Se a avaliação da academia trouxer outro valor, digite por cima.</p>
-      <h3>Perimetria</h3>
+      <label>% de gordura<input name="percGordura" id="c-perc" inputmode="decimal" autocomplete="off" value="${esc(L.paraCampo(av?.percGordura))}"></label>
+      <p class="suave">Calculado pelo protocolo de Faulkner (4 dobras). Se a avaliação da academia trouxer outro valor, digite por cima.</p>
+      <h3 class="grupo">Perimetria</h3>
       <div class="duas">${L.CAMPOS_PERIMETRIA.map(campo).join('')}</div>
       <label>Observações<textarea name="obs" rows="3">${esc(av?.obs)}</textarea></label>
       <div class="botoes">
-        <button type="button" class="botao" data-acao="fechar-modal">Cancelar</button>
-        <button type="submit" class="botao principal">Salvar</button>
+        <button type="button" class="botao vazado" data-acao="fechar-modal">Cancelar</button>
+        <button type="submit" class="botao">Salvar</button>
       </div>
     </form>`);
 
@@ -682,7 +821,7 @@ function formAvaliacao(av) {
     const todos = [...L.CAMPOS_BASICOS, ...L.DOBRAS, { chave: 'percGordura', rotulo: '% Gordura' }, ...L.CAMPOS_PERIMETRIA];
     const errado = todos.find(c => String(dados[c.chave] ?? '').trim() !== '' && L.parseNumero(dados[c.chave]) === null);
     if (errado) {
-      alert(`Valor inválido em "${errado.rotulo}". Use só números (ex.: 12,5).`);
+      mostrarErro(form, `Valor inválido em "${errado.rotulo}". Use só números (ex.: 12,5).`);
       return;
     }
     try {
@@ -693,43 +832,90 @@ function formAvaliacao(av) {
       render();
       window.scrollTo(0, 0);
     } catch (err) {
-      alert(err.message);
+      mostrarErro(form, err.message);
     }
   });
 }
 
-// --- Backup ---
+// --- Tela inicial: entrar ou usar sem conta ---
+// Só para quem nunca entrou nem escolheu usar sem conta. Nunca interrompe um treino em andamento.
+function telaInicial() {
+  return Boolean(cliente) && !cliente.sessao() && !sinc.estado().usuario && !andamento && !localStorage.getItem(CHAVE_OFFLINE);
+}
+
+const rodape = `<p class="rodape">Old Academy, versão ${L.VERSAO_APP}<br>Criado por Marcos Vinícius Baeta de Mello</p>`;
+
+function telaBoasVindas() {
+  return `
+    <h1>Bem-vindo ao Old Academy</h1>
+    <p>Entre na sua conta para guardar os treinos na nuvem, criptografados, ou use sem conta, só neste aparelho.</p>
+    <button class="botao" data-acao="entrar">Entrar</button>
+    <button class="botao vazado" data-acao="primeiro-acesso">Criar minha conta</button>
+    <button class="botao vazado" data-acao="usar-offline">Continuar sem conta</button>
+    <p class="suave nota">Para criar a conta, você precisa da senha provisória enviada pelo criador do app. Sem conta, dá para entrar depois, na aba Conta.</p>
+    <section class="secao"><button class="botao vazado" data-acao="instalar">Instalar no celular</button></section>
+    ${rodape}`;
+}
+
+const PASSOS = {
+  ios: { nome: 'iPhone (iOS)', passos: [
+    'Abra esta página no <strong>Safari</strong>.',
+    'Toque em <strong>Compartilhar</strong> (quadrado com seta para cima). Se não aparecer, toque antes em <strong>•••</strong>.',
+    'Role a lista e toque em <strong>Adicionar à Tela de Início</strong>.',
+    'Toque em <strong>Adicionar</strong>.',
+    'Abra o Old Academy pelo ícone novo e só então entre na conta ou comece a usar.'],
+  nota: 'No iPhone, o app instalado não recebe o que foi digitado no Safari sem conta. Por isso, instale primeiro.' },
+  android: { nome: 'Android', passos: [
+    'Abra esta página no <strong>Chrome</strong>.',
+    'Toque no menu <strong>⋮</strong>, no canto de cima.',
+    'Toque em <strong>Adicionar à tela inicial</strong> ou <strong>Instalar app</strong>.',
+    'Confirme em <strong>Instalar</strong>.',
+    'Abra o Old Academy pelo ícone novo.'],
+  nota: 'Os nomes podem mudar um pouco conforme a versão do Android.' },
+};
+
+function janelaInstalar(sistema) {
+  const escolhido = PASSOS[sistema];
+  abrirModal(`
+    ${cabecalho('Instalar no celular')}
+    <p class="suave">${escolhido ? `Passo a passo no ${escolhido.nome}:` : 'Qual é o seu celular?'}</p>
+    <div class="botoes">${Object.entries(PASSOS).map(([id, p]) =>
+      `<button class="botao${id === sistema ? '' : ' vazado'}" data-acao="instalar" data-id="${id}" aria-pressed="${id === sistema}">${p.nome}</button>`).join('')}</div>
+    ${escolhido ? `<ol class="passos">${escolhido.passos.map(p => `<li>${p}</li>`).join('')}</ol><p class="suave">${escolhido.nota}</p>` : ''}`);
+}
+
+// --- Conta e backup ---
 function telaDados() {
+  const temDono = cliente && (cliente.sessao() || sinc.estado().usuario);
   return `
     ${blocoConta()}
-    <section class="cartao bloco">
+    <section class="secao">
       <h2>Backup em arquivo</h2>
       <p>${cliente?.sessao()
         ? 'Uma cópia extra, também criptografada. Para abrir, use a sua senha ou o código de recuperação.'
         : 'Os dados estão <strong>só neste aparelho</strong>, e o arquivo sai sem criptografia. Entre na conta para proteger os dois.'}</p>
-      <p class="dica">Hoje: ${L.resumoDados(estado)}.</p>
+      <p class="suave">Hoje: ${L.resumoDados(estado)}.</p>
       <div class="botoes">
-        <button class="botao" data-acao="exportar">Exportar</button>
-        <label class="botao">Importar<input type="file" id="importar" accept="application/json,.json" hidden></label>
+        <button class="botao vazado" data-acao="exportar">Exportar</button>
+        <label class="botao vazado">Importar<input type="file" id="importar" accept="application/json,.json" hidden></label>
       </div>
-    </section>`;
+    </section>
+    <section class="secao"><button class="botao vazado" data-acao="instalar">Instalar no celular</button></section>
+    ${temDono ? '<section class="secao"><button class="botao perigo" data-acao="sair">Sair e apagar deste aparelho</button></section>' : ''}
+    ${rodape}`;
 }
 
 function blocoConta() {
-  if (!cliente) return '';
+  if (!cliente) return '<h1>Conta</h1>';
   const sessao = cliente.sessao();
   const { usuario, pendente } = sinc.estado();
-  const apagar = '<button class="botao perigo" data-acao="sair">Sair e apagar deste aparelho</button>';
   if (!sessao || situacao.tipo === 'login') {
     return `
-      <img class="logo" src="icones/logo.png" width="172" height="240" alt="Old Academy">
-      <section class="cartao bloco">
-        <h2>${usuario ? 'Entre de novo' : 'Guarde seus treinos na nuvem'}</h2>
-        <p>${usuario ? 'Seu acesso expirou. Os dados continuam neste aparelho e voltam a sincronizar quando você entrar.'
-          : 'Trocou de celular? É só entrar na conta. Os dados são criptografados aqui, e só você consegue abrir.'}</p>
-        <button class="botao principal" data-acao="entrar">Entrar</button>
-        ${usuario ? apagar : '<button class="botao" data-acao="primeiro-acesso">Primeiro acesso</button>'}
-      </section>`;
+      <h1>${usuario ? 'Entre de novo' : 'Guarde seus treinos na nuvem'}</h1>
+      <p>${usuario ? 'Seu acesso expirou. Os dados continuam neste aparelho e voltam a sincronizar quando você entrar.'
+        : 'Trocou de celular? É só entrar na conta. Os dados são criptografados aqui, e só você consegue abrir.'}</p>
+      <button class="botao" data-acao="entrar">Entrar</button>
+      ${usuario ? '' : '<button class="botao vazado" data-acao="primeiro-acesso">Primeiro acesso</button>'}`;
   }
   const textos = {
     sincronizando: 'Sincronizando…',
@@ -740,16 +926,14 @@ function blocoConta() {
   const tipo = (situacao.tipo === 'ok' || !situacao.tipo) && pendente ? 'pendente' : situacao.tipo;
   const texto = textos[tipo] ?? situacao.texto;
   return `
-    <section class="cartao bloco">
-      <h2>${esc(sessao.email)}</h2>
-      <p id="situacao" class="sinal ${esc(tipo)}" role="status">${esc(texto)}</p>
-      <button class="botao" data-acao="sincronizar">Sincronizar agora</button>
-      <div class="botoes">
-        <button class="botao" data-acao="trocar-senha">Trocar senha</button>
-        <button class="botao" data-acao="novo-codigo">Novo código</button>
-      </div>
-      ${apagar}
-    </section>`;
+    <h1>Conta</h1>
+    <p class="email">${esc(sessao.email)}</p>
+    <p id="situacao" class="sinal ${esc(tipo)}" role="status">${esc(texto)}</p>
+    <button class="botao" data-acao="sincronizar">Sincronizar agora</button>
+    <div class="botoes">
+      <button class="botao vazado" data-acao="trocar-senha">Trocar senha</button>
+      <button class="botao vazado" data-acao="novo-codigo">Novo código</button>
+    </div>`;
 }
 
 async function exportar() {
@@ -764,7 +948,7 @@ async function exportar() {
       };
       if (!conteudo.chaves) throw new Error('A conta não tem dados na nuvem.');
     } catch (err) {
-      alert(`Não foi possível criar o backup criptografado: ${err.message}`);
+      avisar('Não foi possível criar o backup criptografado', err.message);
       return;
     }
   }
@@ -797,12 +981,9 @@ async function entregarArquivo(arquivo, pronto = false) {
 
 function pedirToque(arquivo) {
   abrirModal(`
-    <h2>Backup pronto</h2>
-    <p class="explica">Escolha onde guardar o arquivo.</p>
-    <div class="botoes">
-      <button class="botao" data-acao="fechar-modal">Cancelar</button>
-      <button class="botao principal" id="guardar-backup">Guardar arquivo</button>
-    </div>`);
+    ${cabecalho('Backup pronto')}
+    <p class="suave">Escolha onde guardar o arquivo.</p>
+    <button class="botao" id="guardar-backup">Guardar arquivo</button>`);
   $('#guardar-backup').addEventListener('click', () => { fecharModal(); entregarArquivo(arquivo, true); });
 }
 
@@ -813,20 +994,20 @@ async function importar(input) {
   try {
     const lido = JSON.parse(await arquivo.text());
     if (lido?.cifrado) formAbrirBackup(lido);
-    else usarBackup(lido);
+    else usarBackup(L.normalizarEstado(lido));
   } catch (err) {
-    alert('Não foi possível ler o arquivo: ' + err.message);
+    avisar('Não foi possível ler o arquivo', err.message);
   }
 }
 
-function usarBackup(dados) {
-  const novo = L.normalizarEstado(dados);
-  if (!confirm(`Importar este backup (${L.resumoDados(novo)})? Os dados atuais serão substituídos.`)) return;
+// novo = dados já conferidos por normalizarEstado
+async function usarBackup(novo) {
+  if (!await confirmar('Importar este backup?', `Ele tem ${L.resumoDados(novo)}. Os dados atuais serão substituídos.`, 'Importar')) return;
   estado = novo;
   ui.avaliacao = null;
   salvar();
   render();
-  alert('Backup importado.');
+  avisar('Backup importado', 'Os seus dados já estão no app.');
 }
 
 function formAbrirBackup(b) {
@@ -838,15 +1019,19 @@ function formAbrirBackup(b) {
     aoEnviar: async d => {
       const mestra = await C.abrirComSegredo(b.chaves, d.segredo, b.usuario);
       if (!mestra) throw new Error('A senha ou o código não abre este arquivo.');
-      const dados = await C.decifrar(await C.importarMestra(mestra), b.cifrado, b.usuario);
+      const novo = L.normalizarEstado(await C.decifrar(await C.importarMestra(mestra), b.cifrado, b.usuario));
       fecharModal();
-      usarBackup(dados);
+      usarBackup(novo); // sem await: o formulário já terminou, e a confirmação espera a pessoa
     },
   });
 }
 
 // ---------- Eventos ----------
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
+  if (e.target.id === 'aviso') {
+    fecharAviso(false);
+    return;
+  }
   if (e.target.id === 'modal') {
     if (!e.target.dataset.fixo && !ocupado) fecharModal();
     return;
@@ -866,13 +1051,17 @@ document.addEventListener('click', e => {
   switch (acao) {
     case 'escolher-treino': ui.treino = id; render(); break;
     case 'novo-treino': ui.treino = L.adicionarTreino(estado); salvar(); render(); break;
-    case 'excluir-treino':
-      if (confirm(`Excluir o treino ${ui.treino} e os exercícios dele? Os dias já marcados continuam no calendário.`)) {
-        if (andamento?.treino === ui.treino) encerrarAndamento();
-        L.removerTreino(estado, ui.treino);
-        salvar(); render(); window.scrollTo(0, 0);
+    case 'editar-treino': formTreino(); break;
+    case 'excluir-treino': {
+      const treino = ui.treino;
+      if (await confirmar(`Excluir o treino ${treino}?`, 'Os exercícios dele serão apagados. Os dias já marcados continuam no calendário.', 'Excluir', true)
+        && estado.treinos.some(t => t.id === treino)) {
+        if (andamento?.treino === treino) encerrarAndamento();
+        L.removerTreino(estado, treino);
+        salvar(); fecharModal(); render(); window.scrollTo(0, 0);
       }
       break;
+    }
     case 'iniciar-treino':
       guardarAndamento(L.iniciarAndamento(ui.treino, L.dataISO(new Date())));
       ui.treinando = true; prepararSom(); render(); window.scrollTo(0, 0);
@@ -881,30 +1070,37 @@ document.addEventListener('click', e => {
       ui.treino = andamento.treino; ui.treinando = true; prepararSom(); render(); window.scrollTo(0, 0);
       break;
     case 'ver-ficha': ui.treinando = false; render(); window.scrollTo(0, 0); break;
-    case 'fazer-serie': prepararSom(); mudarSerie(id, 1); break;
-    case 'desfazer-serie': mudarSerie(id, -1); break;
-    case 'mais-descanso': if (andamento?.fim) descansarAte(andamento.fim + 15000); break;
-    case 'pular-descanso': descanso.parar(); descansarAte(null); break;
+    case 'concluir-exercicio': mudarSituacao(id, 'feito'); break;
+    case 'pular-exercicio': mudarSituacao(id, 'pulado'); break;
+    case 'refazer-exercicio': mudarSituacao(id, null); break;
+    case 'descansar': prepararSom(); descansarAte(Date.now() + estado.descanso * 1000, estado.descanso); break;
+    case 'mais-descanso': if (andamento?.fim) descansarAte(andamento.fim + 15000, duracaoDescanso + 15); break;
+    case 'parar-descanso': descanso.parar(); descansarAte(null); break;
     case 'concluir-treino': concluirTreino(); break;
     case 'cancelar-treino':
-      if (confirm('Cancelar este treino? As séries marcadas serão perdidas.')) { encerrarAndamento(); render(); window.scrollTo(0, 0); }
+      if (await confirmar('Cancelar este treino?', 'O que você marcou nele será perdido.', 'Cancelar treino', true, 'Voltar')) {
+        encerrarAndamento(); render(); window.scrollTo(0, 0);
+      }
       break;
-    case 'cargas': verCargas(id); break;
+    case 'carga': janelaCarga(id); break;
+    case 'menu-exercicio': menuExercicio(id); break;
     case 'novo-exercicio': formExercicio(null); break;
-    case 'editar-exercicio':
-      formExercicio(L.acharTreino(estado, ui.treino).exercicios.find(x => x.id === id));
-      break;
-    case 'excluir-exercicio':
-      if (confirm('Excluir este exercício?')) {
-        L.removerExercicio(estado, ui.treino, id);
+    case 'editar-exercicio': formExercicio(acharExercicio(ui.treino, id)); break;
+    case 'excluir-exercicio': {
+      const treino = ui.treino;
+      if (await confirmar('Excluir este exercício?', 'O histórico de cargas dele também será apagado.', 'Excluir', true) && acharExercicio(treino, id)) {
+        L.removerExercicio(estado, treino, id);
         salvar(); fecharModal(); render();
       }
       break;
+    }
     case 'subir':
     case 'descer':
+      if (!acharExercicio(ui.treino, id)) break;
       L.moverExercicio(estado, ui.treino, id, acao === 'subir' ? -1 : 1);
-      salvar(); render();
+      salvar(); render(); menuExercicio(id); // continua aberto, para subir ou descer várias posições
       break;
+    case 'meta': formMeta(); break;
     case 'mes': Object.assign(ui, L.mudarMes(ui.ano, ui.mes, Number(delta))); render(); break;
     case 'dia': escolherTreinoDoDia(data); break;
     case 'marcar': L.marcarDia(estado, data, id || null); salvar(); fecharModal(); render(); break;
@@ -913,20 +1109,25 @@ document.addEventListener('click', e => {
     case 'voltar': ui.avaliacao = null; render(); break;
     case 'editar-avaliacao': formAvaliacao(estado.avaliacoes.find(a => a.id === id)); break;
     case 'excluir-avaliacao':
-      if (confirm('Excluir esta avaliação?')) {
+      if (await confirmar('Excluir esta avaliação?', 'Não dá para desfazer.', 'Excluir', true)) {
         L.removerAvaliacao(estado, id);
         ui.avaliacao = null;
         salvar(); render();
       }
       break;
     case 'exportar': exportar(); break;
+    case 'usar-offline':
+      try { localStorage.setItem(CHAVE_OFFLINE, 'sim'); } catch { /* sem espaço: pergunta de novo na próxima vez */ }
+      trocarAba('treinos');
+      break;
+    case 'instalar': janelaInstalar(id); break;
     case 'entrar': formEntrar(); break;
     case 'primeiro-acesso': formPrimeiroAcesso(); break;
     case 'trocar-senha': formTrocarSenha(); break;
     case 'novo-codigo': formNovoCodigo(); break;
     case 'copiar-codigo': navigator.clipboard.writeText(id).then(() => { alvo.textContent = 'Copiado'; }, () => {}); break;
     case 'codigo-guardado':
-      if (confirm('Guardou mesmo? O código não será mostrado de novo.')) fecharModal();
+      if (await confirmar('Guardou mesmo?', 'O código não será mostrado de novo.', 'Já guardei')) fecharModal();
       break;
     case 'sincronizar': sincronizar(); break;
     case 'sair': sairDaConta(); break;
@@ -937,19 +1138,27 @@ document.addEventListener('click', e => {
       responder?.(id);
       break;
     }
+    case 'aviso-sim': fecharAviso(true); break;
+    case 'aviso-nao': fecharAviso(false); break;
     case 'fechar-modal': if (!ocupado) fecharModal(); break;
   }
 });
 
 document.addEventListener('change', e => {
-  if (e.target.id === 'foco') {
-    L.definirFoco(estado, ui.treino, e.target.value);
-    salvar();
-  }
   if (e.target.id === 'importar') importar(e.target);
   if (e.target.id === 'medida') { ui.medida = e.target.value; render(); }
   if (e.target.id === 'tempo-descanso') { L.definirDescanso(estado, e.target.value); salvar(); }
-  if (e.target.dataset.carga && andamento) mudarCarga(e.target.dataset.carga, e.target.value);
+  const { carga } = e.target.dataset; // campo de carga do modo treino
+  if (carga && andamento && acharExercicio(andamento.treino, carga)) {
+    L.definirCarga(estado, andamento.treino, carga, e.target.value);
+    salvar();
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('#aviso').hidden) fecharAviso(false);
+  else if (!$('#modal').hidden && !$('#modal').dataset.fixo && !ocupado) fecharModal();
 });
 
 // Com mouse, passar por cima já mostra o valor do ponto.
@@ -960,7 +1169,9 @@ document.addEventListener('pointerover', e => {
 
 // ---------- Início ----------
 const abaInicial = location.hash.slice(1);
-if (ABAS[abaInicial]) ui.aba = abaInicial;
+if (ABAS.includes(abaInicial)) ui.aba = abaInicial;
+$('#tempo-descanso').innerHTML = L.DESCANSOS.map(s =>
+  `<option value="${s}">${s % 60 ? `${s} s` : `${s / 60} min`}</option>`).join('');
 ui.treinando = Boolean(andamento); // o celular pode ter fechado o app no meio do treino
 render();
 // Se o abertura.js não carregou, a tela de abertura ficaria parada na frente do app.

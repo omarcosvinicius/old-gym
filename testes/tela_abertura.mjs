@@ -1,11 +1,9 @@
 // Teste da tela de abertura no Chrome: npm run test:tela-abertura
 import { writeFileSync } from 'node:fs';
 import { abrirApp } from './navegador.mjs';
-const { dorme, erros, cmd, js, ok, fechar } = await abrirApp(5890);
+const { dorme, erros, cmd, js, ok, fechar, recarrega: recarregar } = await abrirApp(5890);
 const tela = (width, height) => cmd('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1.5, mobile: true });
 const aberta = () => js(`return !!document.querySelector('#abertura')`);
-const recarregar = async () => { await cmd('Page.reload'); await dorme(100);
-  await js(`while(document.readyState!=='complete')await new Promise(o=>setTimeout(o,20))`); };
 const pose = () => js(`return [...document.querySelectorAll('.pose')].filter(p=>getComputedStyle(p).opacity>.5).map(p=>p.className.split(' ')[1]).join()`);
 const foto = async f => writeFileSync(`previa/${f}.png`, Buffer.from((await cmd('Page.captureScreenshot')).data, 'base64'));
 // Congela a animação em um instante, para conferir sem depender da velocidade do computador.

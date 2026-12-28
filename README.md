@@ -1,43 +1,46 @@
-# Old Academy
+<p align="center"><img src="icones/emblema.webp" width="240" alt="Old Academy"></p>
 
-App pessoal de academia (web app instalável no celular).
+<h1 align="center">Old Academy</h1>
 
-- **Treinos:** fichas de A a F, com exercício, séries, repetições, carga (opcional) e observação.
-- **Modo treino:** marca cada série, conta o descanso, mantém a tela ligada e, ao concluir, marca o dia no calendário.
-- **Cargas:** cada treino concluído guarda a carga usada, com gráfico por exercício.
-- **Calendário:** toque no dia e marque o treino feito; o mês mostra quantos de cada.
-- **Avaliações:** composição corporal (dobras pelo protocolo de Faulkner, com % de gordura editável) e perimetria, com comparação com a avaliação anterior e gráfico de evolução.
-- **Conta:** com login, os dados são sincronizados com a nuvem (Supabase). Sem internet, o app funciona normalmente e envia depois.
-- **Backup:** exportar e importar um arquivo `.json`, criptografado quando há conta.
+<p align="center">Seu caderno de treino no celular: fichas, cargas, calendário e avaliação física.<br>
+Funciona sem internet, sem anúncios e com os dados criptografados.</p>
 
-## Arquivos
+<p align="center"><strong>Versão 2.0.0</strong> · Android, iPhone e computador<br>
+<a href="https://omarcosvinicius.github.io/old-academy/"><strong>Abrir o app</strong></a></p>
 
-| Arquivo | O que é |
-| --- | --- |
-| `index.html` | página |
-| `manifest.webmanifest` | nome e ícones do app instalado |
-| `css/estilo.css` | visual |
-| `icones/` | ícones do app |
-| `js/app.js` | telas e botões |
-| `js/abertura.js` e `css/abertura.css` | tela de abertura (5 segundos, toque para pular) |
-| `js/logica.js` | regras e cálculos |
-| `js/descanso.js` | contagem do descanso, avisos e tela ligada |
-| `js/grafico.js` | gráfico de linha em SVG |
-| `js/nuvem.js` | login e sincronização |
-| `js/cripto.js` | criptografia de ponta a ponta |
-| `js/conta.js` | entrar, primeiro acesso, troca de senha e código de recuperação |
-| `js/config.js` | endereço do projeto no Supabase e chave pública |
-| `sw.js` | guarda o app para funcionar sem internet |
-| `supabase/1-banco.sql` | cria a tabela e as regras de acesso |
-| `supabase/2-teste-seguranca.sql` | confere que uma pessoa não acessa os dados de outra |
-| `supabase/3-senha-esquecida.sql` | cria uma senha provisória sem apagar os dados |
-| `testes/` | testes: `npm test` (regras, nuvem e criptografia) e `npm run test:tela` `npm run test:tela-treino` e `npm run test:tela-abertura` (telas no Chrome) |
+## Telas
 
-`index.html`, `sw.js` e `manifest.webmanifest` ficam na raiz: o GitHub Pages abre o app por ela, e o `sw.js` só controla a pasta em que está.
+<p align="center">
+<img src="docs/telas/treinos.webp" width="200" alt="Ficha do treino A com exercícios e cargas">
+<img src="docs/telas/treinando.webp" width="200" alt="Treino em andamento, com um exercício concluído">
+<img src="docs/telas/calendario.webp" width="200" alt="Calendário do mês com resumo e meta semanal">
+<img src="docs/telas/avaliacao.webp" width="200" alt="Resultado da avaliação física">
+</p>
+<p align="center">
+<img src="docs/telas/inicio.webp" width="200" alt="Tela inicial: entrar ou continuar sem conta">
+<img src="docs/telas/instalar.webp" width="200" alt="Passo a passo para instalar no celular">
+</p>
 
-## Ver em tamanho de celular
+As imagens usam dados inventados.
 
-`npm run celular` abre o app em uma janela do tamanho de um celular (Chrome no Windows), com nuvem simulada e dados de exemplo. Alterou o código? Salve e aperte F5. Ao fechar a janela, os dados do teste são apagados.
+## O que o app faz
+
+- **Fichas de treino:** até 6 treinos (A a F), com séries, repetições, carga e observações.
+- **Modo treino:** um toque conclui o exercício. Dá para pular, mudar a carga na hora e contar o descanso, com a tela sempre ligada.
+- **Evolução das cargas:** cada treino guarda a carga usada, com gráfico por exercício.
+- **Calendário com resumo:** mostra os treinos do mês, a sua meta semanal e uma mensagem sobre o seu rendimento.
+- **Avaliação física:** calcula o % de gordura (protocolo de Faulkner), compara com a avaliação anterior e explica o que mudou.
+- **Com ou sem conta:** use só no aparelho ou sincronize com a nuvem. Sem internet, tudo continua funcionando.
+- **Backup:** exporta e importa um arquivo, criptografado quando há conta.
+
+As contas são criadas pelo desenvolvedor, que envia uma senha provisória. Para usar sem conta, basta abrir o app.
+
+## Instalar no celular
+
+O app também mostra este passo a passo, no botão **Instalar no celular**.
+
+- **iPhone:** abra o endereço no Safari → **Compartilhar** → **Adicionar à Tela de Início** → **Adicionar**.
+- **Android:** abra o endereço no Chrome → menu **⋮** → **Adicionar à tela inicial** ou **Instalar app** → **Instalar**.
 
 ## Segurança
 
@@ -50,7 +53,46 @@ App pessoal de academia (web app instalável no celular).
 - Sem bibliotecas de terceiros, e a página só pode se comunicar com este site e com o Supabase.
 - Não há cadastro aberto: as contas são criadas pelo dono do projeto.
 
-## Instalar no celular
+## Versões
 
-- **Android:** abra o endereço no Chrome → menu ⋮ → **Adicionar à tela inicial** → **Instalar**.
-- **iPhone:** abra no Safari → **Compartilhar** → **Adicionar à Tela de Início**.
+- **2.0.0** (dezembro de 2026): visual dourado novo, tela inicial, guia de instalação, conclusão por exercício, pular exercício, meta semanal, resumo do mês e resultado da avaliação.
+- **1.0.0** (dezembro de 2026): fichas, modo treino, calendário, avaliações, gráficos, conta com criptografia e tela de abertura.
+
+## Para desenvolvedores
+
+### Arquivos
+
+| Arquivo | O que é |
+| --- | --- |
+| `index.html` | página |
+| `manifest.webmanifest` | nome e ícones do app instalado |
+| `css/estilo.css` | visual |
+| `icones/` | ícones do app |
+| `js/app.js` | telas e botões |
+| `js/abertura.js` e `css/abertura.css` | tela de abertura (5 segundos, toque para pular) |
+| `js/logica.js` | regras e cálculos |
+| `js/resumo.js` | resumos do mês e da avaliação, calculados no aparelho |
+| `js/frases.js` | frases dos resumos (para trocar ou acrescentar) |
+| `js/descanso.js` | contagem do descanso, avisos e tela ligada |
+| `js/grafico.js` | gráfico de linha em SVG |
+| `js/nuvem.js` | login e sincronização |
+| `js/cripto.js` | criptografia de ponta a ponta |
+| `js/conta.js` | entrar, primeiro acesso, troca de senha e código de recuperação |
+| `js/config.js` | endereço do projeto no Supabase e chave pública |
+| `sw.js` | guarda o app para funcionar sem internet |
+| `supabase/1-banco.sql` | cria a tabela e as regras de acesso |
+| `supabase/2-teste-seguranca.sql` | confere que uma pessoa não acessa os dados de outra |
+| `supabase/3-senha-esquecida.sql` | cria uma senha provisória sem apagar os dados |
+| `docs/telas/` | imagens deste README |
+| `testes/` | testes: `npm test` (regras, nuvem e criptografia) e `npm run test:tela`, `npm run test:tela-treino` e `npm run test:tela-abertura` (telas no Chrome) |
+
+`index.html`, `sw.js` e `manifest.webmanifest` ficam na raiz: o GitHub Pages abre o app por ela, e o `sw.js` só controla a pasta em que está.
+
+### Ver em tamanho de celular
+
+`npm run celular` abre o app em uma janela do tamanho de um celular (Chrome no Windows), com nuvem simulada e dados de exemplo. Alterou o código? Salve e aperte F5. Ao fechar a janela, os dados do teste são apagados.
+
+## Desenvolvedor
+
+Criado e desenvolvido por **Marcos Vinícius Baeta de Mello**, criador do Old Academy.
+GitHub: [@omarcosvinicius](https://github.com/omarcosvinicius)

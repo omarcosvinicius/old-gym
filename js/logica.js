@@ -1,12 +1,17 @@
 // Regras do app "Old Academy" (sem nada de tela).
 // Testadas em testes/teste_logica.mjs  ->  node --test testes/
 
-// Versão 2: treinos D a F, descanso e histórico de cargas.
-export const VERSAO = 2;
+// Versão do app, mostrada na tela Conta. Mudar junto com o package.json.
+export const VERSAO_APP = '2.0.0';
+
+// Formato dos dados. Versão 2: treinos D a F, descanso e histórico de cargas. Versão 3: meta semanal e exercícios pulados.
+export const VERSAO = 3;
 export const TREINOS_IDS = ['A', 'B', 'C', 'D', 'E', 'F']; // os possíveis
 export const TREINOS_FIXOS = ['A', 'B', 'C'];              // os que sempre existem
 export const DESCANSOS = [30, 45, 60, 90, 120, 180];       // segundos
 const DESCANSO_PADRAO = 60;
+export const METAS = [1, 2, 3, 4, 5, 6, 7];               // treinos por semana
+const META_PADRAO = 3;
 const MAX_HISTORICO = 100; // registros por exercício
 export const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho',
   'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -108,6 +113,14 @@ export function dataBR(s) {
   return `${d}/${m}/${a}`;
 }
 
+export function somarDias(data, n) {
+  const [a, m, d] = data.split('-').map(Number);
+  return dataISO(new Date(a, m - 1, d + n));
+}
+
+// Datas só com o dia são lidas em UTC: o horário de verão não atrapalha a conta.
+export const diasEntre = (de, ate) => Math.round((Date.parse(ate) - Date.parse(de)) / 86400000);
+
 // ---------- Estado ----------
 const treinoVazio = id => ({ id, foco: '', exercicios: [] });
 
@@ -118,6 +131,7 @@ export function estadoInicial() {
     registros: {},   // { "2026-12-08": "A" }
     avaliacoes: [],
     descanso: DESCANSO_PADRAO,
+    meta: META_PADRAO, // treinos por semana
   };
 }
 
@@ -133,6 +147,7 @@ export function normalizarEstado(obj) {
   const novo = estadoInicial();
   novo.treinos = TREINOS_IDS.filter(id => TREINOS_FIXOS.includes(id) || obj.treinos.some(x => x?.id === id)).map(treinoVazio);
   definirDescanso(novo, obj.descanso);
+  definirMeta(novo, obj.meta);
   for (const t of novo.treinos) {
     const orig = obj.treinos.find(x => x && x.id === t.id);
     if (!orig) continue;
@@ -199,6 +214,11 @@ export function definirDescanso(estado, segundos) {
   estado.descanso = DESCANSOS.includes(s) ? s : DESCANSO_PADRAO;
 }
 
+export function definirMeta(estado, treinosPorSemana) {
+  const n = Number(treinosPorSemana);
+  estado.meta = METAS.includes(n) ? n : META_PADRAO;
+}
+
 export function definirFoco(estado, treinoId, foco) {
   acharTreino(estado, treinoId).foco = String(foco ?? '').trim();
 }
@@ -239,6 +259,11 @@ export function editarExercicio(estado, treinoId, exId, dados) {
   return t.exercicios[i];
 }
 
+export function definirCarga(estado, treinoId, exId, carga) {
+  const t = acharTreino(estado, treinoId);
+  t.exercicios[indiceExercicio(t, exId)].carga = texto(carga);
+}
+
 export function removerExercicio(estado, treinoId, exId) {
   const t = acharTreino(estado, treinoId);
   t.exercicios.splice(indiceExercicio(t, exId), 1);
@@ -264,18 +289,25 @@ export function descricaoSeries(ex) {
 }
 
 // ---------- Histórico de cargas ----------
-// Um registro por dia, do mais antigo para o mais novo: [{ data, carga }]
+// Um registro por dia, do mais antigo para o mais novo: { data, carga } ou { data, pulado: true }
 function limparHistorico(lista) {
   const porDia = new Map();
   for (const h of Array.isArray(lista) ? lista : []) {
     const carga = texto(h?.carga);
-    if (dataValida(h?.data) && carga) porDia.set(h.data, { data: h.data, carga });
+    if (!dataValida(h?.data)) continue;
+    if (h.pulado === true) porDia.set(h.data, { data: h.data, pulado: true });
+    else if (carga) porDia.set(h.data, { data: h.data, carga });
   }
   return [...porDia.values()].sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_HISTORICO);
 }
 
 export function registrarCarga(ex, data) {
-  ex.historico = limparHistorico([...ex.historico, { data, carga: ex.carga }]);
+  const semPulo = ex.historico.filter(h => !(h.pulado && h.data === data)); // refez no mesmo dia
+  ex.historico = limparHistorico([...semPulo, { data, carga: ex.carga }]);
+}
+
+export function registrarPulo(ex, data) {
+  ex.historico = limparHistorico([...ex.historico, { data, pulado: true }]);
 }
 
 // "22,5 kg cada lado" -> 22.5; "2 x 10 kg" -> 10; "elástico" -> null
@@ -286,9 +318,9 @@ export function numeroDaCarga(carga) {
 }
 
 // ---------- Modo treino ----------
-// Andamento: { treino, data, feitos: { idDoExercicio: séries feitas }, fim: fim do descanso (ms) ou null }
+// Andamento: { treino, data, situacao: { idDoExercicio: 'feito' ou 'pulado' }, fim: fim do descanso (ms) ou null }
 export function iniciarAndamento(treino, data) {
-  return { treino, data, feitos: {}, fim: null };
+  return { treino, data, situacao: {}, fim: null };
 }
 
 export function normalizarAndamento(obj, estado) {
@@ -296,39 +328,42 @@ export function normalizarAndamento(obj, estado) {
   if (!t || !dataValida(obj.data)) return null;
   const a = iniciarAndamento(t.id, obj.data);
   for (const ex of t.exercicios) {
-    const n = Math.trunc(Number(obj.feitos?.[ex.id]));
-    if (n > 0) a.feitos[ex.id] = Math.min(n, totalSeries(ex));
+    const s = obj.situacao?.[ex.id];
+    if (s === 'feito' || s === 'pulado') a.situacao[ex.id] = s;
+    // Treino começado na versão antiga, que contava as séries: só vale o exercício completo.
+    else if (obj.feitos?.[ex.id] >= totalSeries(ex)) a.situacao[ex.id] = 'feito';
   }
   if (Number.isFinite(obj.fim)) a.fim = obj.fim;
   return a;
 }
 
-// Sem número de séries, o exercício vale como uma marcação só.
+// Sem número de séries, o exercício vale como uma.
 export function totalSeries(ex) {
   const n = parseInt(ex.series, 10);
   return n >= 1 ? Math.min(n, 20) : 1;
 }
 
-export const seriesFeitas = (andamento, ex) => Math.min(andamento.feitos[ex.id] ?? 0, totalSeries(ex));
-
-export function mudarSerie(andamento, ex, delta) {
-  andamento.feitos[ex.id] = Math.max(0, Math.min(seriesFeitas(andamento, ex) + delta, totalSeries(ex)));
+// situacao: 'feito', 'pulado' ou null (volta a ficar por fazer)
+export function definirSituacao(andamento, exId, situacao) {
+  if (situacao) andamento.situacao[exId] = situacao;
+  else delete andamento.situacao[exId];
 }
 
 export function progresso(estado, andamento) {
   const { exercicios } = acharTreino(estado, andamento.treino);
-  return {
-    total: exercicios.length,
-    completos: exercicios.filter(ex => seriesFeitas(andamento, ex) === totalSeries(ex)).length,
-    iniciados: exercicios.filter(ex => seriesFeitas(andamento, ex) > 0).length,
-  };
+  const contar = s => exercicios.filter(ex => andamento.situacao[ex.id] === s).length;
+  const feitos = contar('feito');
+  const pulados = contar('pulado');
+  return { total: exercicios.length, feitos, pulados, faltam: exercicios.length - feitos - pulados };
 }
 
-// Marca o dia no calendário e guarda a carga dos exercícios feitos.
+// Marca o dia no calendário e guarda, em cada exercício, a carga usada ou que ele foi pulado.
 export function concluirAndamento(estado, andamento) {
   marcarDia(estado, andamento.data, andamento.treino);
   for (const ex of acharTreino(estado, andamento.treino).exercicios) {
-    if (seriesFeitas(andamento, ex) > 0) registrarCarga(ex, andamento.data);
+    const s = andamento.situacao[ex.id];
+    if (s === 'feito') registrarCarga(ex, andamento.data);
+    if (s === 'pulado') registrarPulo(ex, andamento.data);
   }
 }
 
@@ -341,6 +376,11 @@ export function marcarDia(estado, data, treinoId) {
   }
   if (!TREINOS_IDS.includes(treinoId)) throw new Error(`Treino ${treinoId} não existe.`);
   estado.registros[data] = treinoId;
+}
+
+// Dia mais recente em que o treino foi feito, ou null.
+export function ultimoDia(estado, treinoId) {
+  return Object.keys(estado.registros).filter(d => estado.registros[d] === treinoId).sort().at(-1) ?? null;
 }
 
 // mes = 1..12. Começa no domingo; null = espaço vazio antes do dia 1.

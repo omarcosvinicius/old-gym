@@ -2,7 +2,7 @@
 .abertura {
   position: fixed; inset: 0; z-index: 100; overflow: hidden; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
-  background: radial-gradient(circle at 50% 46%, #2a2312 0, #0f1216 58%) #0f1216;
+  background: radial-gradient(circle at 50% 46%, #2a2312 0, #0d0e10 58%) #0d0e10;
   animation: some .3s 10s forwards; /* garantia: some mesmo se o abertura.js falhar */
 }
 .abertura.saindo { animation: some .3s forwards; }

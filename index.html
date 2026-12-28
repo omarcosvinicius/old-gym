@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Old Academy">
-  <meta name="theme-color" content="#0f1216">
+  <meta name="theme-color" content="#0d0e10">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icones/icone-180.png">
   <link rel="icon" type="image/png" sizes="96x96" href="icones/aba.png">
@@ -34,20 +34,25 @@
     </div>
   </div>
   <script src="js/abertura.js"></script>
-  <header id="topo"><h1 id="titulo">Treinos</h1></header>
+  <div id="marca" aria-hidden="true"></div>
+  <header id="topo"><i></i><img src="icones/emblema.webp" width="139" height="104" alt="Old Academy"><i></i></header>
   <main id="conteudo"></main>
   <div id="descanso" hidden>
+    <svg class="gasto" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect id="descanso-barra" width="100" height="1"/></svg>
+    <button class="botao vazado" data-acao="descansar">Descansar</button>
+    <select id="tempo-descanso" aria-label="Tempo de descanso"></select>
     <p role="timer"><span id="descanso-rotulo">Descanso</span> <strong id="descanso-tempo"></strong></p>
-    <button data-acao="mais-descanso">+15 s</button>
-    <button data-acao="pular-descanso">Pular</button>
+    <button class="botao vazado" data-acao="mais-descanso">+15 s</button>
+    <button class="botao vazado" data-acao="parar-descanso">Parar</button>
   </div>
   <nav id="abas">
-    <button data-aba="treinos" class="ativa"><b aria-hidden="true">🏋️</b><span>Treinos</span></button>
-    <button data-aba="calendario"><b aria-hidden="true">📅</b><span>Calendário</span></button>
-    <button data-aba="avaliacoes"><b aria-hidden="true">📏</b><span>Avaliações</span></button>
-    <button data-aba="dados"><b aria-hidden="true">👤</b><span>Conta</span></button>
+    <button data-aba="treinos" class="ativa"><img src="icones/ic-treinos.webp" width="62" height="32" alt=""><span>Treinos</span></button>
+    <button data-aba="calendario"><img src="icones/ic-calendario.svg" width="32" height="32" alt=""><span>Calendário</span></button>
+    <button data-aba="avaliacoes"><img src="icones/ic-avaliacoes.svg" width="38" height="32" alt=""><span>Avaliações</span></button>
+    <button data-aba="dados"><img src="icones/ic-conta.webp" width="36" height="32" alt=""><span>Conta</span></button>
   </nav>
-  <div id="modal" hidden></div>
+  <div id="modal" class="veu" hidden></div>
+  <div id="aviso" class="veu" hidden></div>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -1,14 +1,16 @@
 // Guarda o app no aparelho para funcionar sem internet.
 // Abre sempre pela cópia guardada (rápido na academia) e busca a versão nova
 // em segundo plano: uma atualização publicada aparece na próxima abertura.
-const CACHE = 'meu-treino-v4';
+const CACHE = 'meu-treino-v5';
 const ARQUIVOS = [
   './', './index.html', './manifest.webmanifest', './css/estilo.css', './css/abertura.css',
   './js/app.js', './js/logica.js', './js/nuvem.js', './js/cripto.js', './js/conta.js', './js/config.js',
-  './js/grafico.js', './js/descanso.js', './js/abertura.js',
+  './js/grafico.js', './js/descanso.js', './js/abertura.js', './js/resumo.js', './js/frases.js',
   './icones/icone-180.png', './icones/icone-192.png', './icones/icone-512.png',
   './icones/aba.png', './icones/logo.png', './icones/nome.webp',
   './icones/pose-frente.webp', './icones/pose-lado.webp', './icones/pose-costas.webp', './icones/anilha.webp', './icones/barra-fundo.webp', './icones/barra-frente.webp',
+  './icones/emblema.webp', './icones/ic-treinos.webp', './icones/ic-calendario.svg', './icones/ic-avaliacoes.svg', './icones/ic-conta.webp',
+  './icones/pose-treinos.webp', './icones/pose-calendario.webp', './icones/pose-avaliacoes.webp', './icones/pose-conta.webp',
 ];
 
 self.addEventListener('install', e => {

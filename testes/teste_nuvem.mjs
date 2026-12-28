@@ -195,6 +195,11 @@ test('nenhum segredo nos arquivos publicados, e a página só fala com a nuvem c
   assert.doesNotMatch(ler('index.html'), /unsafe-|https?:\/\/(?!\S*supabase\.co)/);
 });
 
+test('a versão do app é a mesma no código e no package.json', async () => {
+  const { VERSAO_APP } = await import('../js/logica.js');
+  assert.equal(JSON.parse(ler('package.json')).version, VERSAO_APP);
+});
+
 test('todos os arquivos do app estão na lista para funcionar sem internet', () => {
   const raiz = new URL('../', import.meta.url);
   const lista = [...ler('sw.js').match(/ARQUIVOS = \[([^\]]*)\]/)[1].matchAll(/'\.\/([^']*)'/g)].map(m => m[1]);

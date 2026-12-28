@@ -1,9 +1,11 @@
 {
   "name": "old-academy",
+  "version": "2.0.0",
+  "author": "Marcos Vinícius Baeta de Mello",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test testes/teste_logica.mjs testes/teste_nuvem.mjs testes/teste_conta.mjs testes/teste_celular.mjs",
+    "test": "node --test testes/teste_logica.mjs testes/teste_resumo.mjs testes/teste_nuvem.mjs testes/teste_conta.mjs testes/teste_celular.mjs",
     "celular": "node testes/celular.mjs",
     "test:tela": "node testes/tela.mjs",
     "test:tela-treino": "node testes/tela_treino.mjs",

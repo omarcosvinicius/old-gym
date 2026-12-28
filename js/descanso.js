@@ -1,4 +1,4 @@
-// Descanso entre as séries: contagem, aviso e tela ligada durante o treino.
+// Descanso: contagem, aviso e tela ligada durante o treino.
 // O fim é guardado como horário: a conta continua certa mesmo se o celular pausar o app.
 // Com a tela bloqueada ou em outro app, o celular pausa a página e o aviso pode atrasar.
 

@@ -184,11 +184,27 @@ test('dados da versão 1 continuam abrindo', () => {
     versao: 1, treinos: [{ id: 'A', foco: 'Peito', exercicios: [{ id: 'x1', nome: 'Supino', series: '4', carga: '20 kg' }] }],
     registros: { '2026-12-01': 'A' }, avaliacoes: [],
   });
-  assert.equal(e.versao, 2);
+  assert.equal(e.versao, 3);
+  assert.equal(e.meta, 3);
   assert.equal(e.descanso, 60);
   assert.deepEqual(e.treinos.map(t => t.id), ['A', 'B', 'C']);
   assert.deepEqual(e.treinos[0].exercicios[0].historico, []);
-  assert.throws(() => L.normalizarEstado({ ...e, versao: 3 }), /mais nova/);
+  assert.throws(() => L.normalizarEstado({ ...e, versao: 4 }), /mais nova/);
+});
+
+test('dados da versão 2 viram versão 3 sem perder nada', () => {
+  const v2 = {
+    versao: 2, descanso: 90, registros: { '2026-12-01': 'D' }, avaliacoes: [{ id: 'a1', data: '2026-12-01', peso: 80, obs: '' }],
+    treinos: ['A', 'B', 'C', 'D'].map(id => ({ id, foco: 'f' + id, exercicios: [{ id: 'x' + id, nome: 'Supino', series: '4', repeticoes: '10', carga: '20 kg', obs: '', historico: [{ data: '2026-12-01', carga: '18 kg' }] }] })),
+  };
+  assert.deepEqual(L.normalizarEstado(structuredClone(v2)), { ...v2, versao: 3, meta: 3 });
+});
+
+test('meta semanal: de 1 a 7, e o resto vira 3', () => {
+  const e = L.estadoInicial();
+  L.definirMeta(e, '5');
+  assert.equal(L.normalizarEstado(structuredClone(e)).meta, 5);
+  for (const ruim of [0, 8, 2.5, 'x', null, '<b>']) { L.definirMeta(e, ruim); assert.equal(e.meta, 3); }
 });
 
 test('treinos D a F: criar, usar, excluir e manter o calendário', () => {
@@ -211,40 +227,53 @@ test('treinos D a F: criar, usar, excluir e manter o calendário', () => {
   assert.throws(() => L.removerTreino(e, 'A'), /não pode/);
 });
 
-test('modo treino: séries, progresso e conclusão com histórico', () => {
+test('modo treino: concluir, pular, desfazer e guardar o histórico', () => {
   const e = L.estadoInicial();
   const s = L.adicionarExercicio(e, 'A', { nome: 'Supino', series: '2', carga: '20 kg' });
   const p = L.adicionarExercicio(e, 'A', { nome: 'Prancha', series: 'livre' });
   const c = L.adicionarExercicio(e, 'A', { nome: 'Corda', series: '3', carga: '10' });
   const a = L.iniciarAndamento('A', '2026-12-28');
-  for (let i = 0; i < 5; i++) L.mudarSerie(a, s, 1);
-  assert.equal(L.seriesFeitas(a, s), 2, 'não passa do total');
-  L.mudarSerie(a, s, -1);
-  assert.deepEqual(L.progresso(e, a), { total: 3, completos: 0, iniciados: 1 });
-  L.mudarSerie(a, s, 1);
-  L.mudarSerie(a, p, 1);
-  assert.deepEqual(L.progresso(e, a), { total: 3, completos: 2, iniciados: 2 });
+  assert.deepEqual(L.progresso(e, a), { total: 3, feitos: 0, pulados: 0, faltam: 3 });
+  L.definirSituacao(a, s.id, 'pulado');
+  L.definirSituacao(a, s.id, null);
+  assert.equal(L.progresso(e, a).faltam, 3, 'desfazer volta a ficar por fazer');
+  L.definirSituacao(a, s.id, 'feito');
+  L.definirSituacao(a, p.id, 'feito');
+  L.definirSituacao(a, c.id, 'pulado');
+  assert.deepEqual(L.progresso(e, a), { total: 3, feitos: 2, pulados: 1, faltam: 0 });
   L.concluirAndamento(e, a);
   assert.equal(e.registros['2026-12-28'], 'A');
+  assert.equal(L.ultimoDia(e, 'A'), '2026-12-28');
+  assert.equal(L.ultimoDia(e, 'B'), null);
   assert.deepEqual(s.historico, [{ data: '2026-12-28', carga: '20 kg' }]);
   assert.deepEqual(p.historico, [], 'sem carga não registra');
-  assert.deepEqual(c.historico, [], 'não feito não registra');
+  assert.deepEqual(c.historico, [{ data: '2026-12-28', pulado: true }]);
+  L.registrarCarga(c, '2026-12-28');
+  assert.deepEqual(c.historico, [{ data: '2026-12-28', carga: '10' }], 'feito depois, no mesmo dia');
+  L.registrarPulo(p, '2026-12-28');
+  L.registrarCarga(p, '2026-12-28');
+  assert.deepEqual(p.historico, [], 'sem carga, refazer no mesmo dia tira o "pulado"');
   const ed = L.editarExercicio(e, 'A', s.id, { ...s, carga: '22 kg' });
   assert.equal(ed.historico.length, 1, 'editar mantém o histórico');
   L.registrarCarga(ed, '2026-12-28');
-  L.registrarCarga(ed, '2026-12-20');
-  assert.deepEqual(ed.historico.map(h => [h.data, h.carga]), [['2026-12-20', '22 kg'], ['2026-12-28', '22 kg']]);
+  L.registrarPulo(ed, '2026-12-20');
+  assert.deepEqual(ed.historico, [{ data: '2026-12-20', pulado: true }, { data: '2026-12-28', carga: '22 kg' }]);
+  L.definirCarga(e, 'A', s.id, ' 24 kg ');
+  assert.equal(ed.carga, '24 kg');
   assert.deepEqual(L.normalizarEstado(JSON.parse(JSON.stringify(e))), e);
 });
 
-test('andamento guardado: descarta o que não serve', () => {
+test('andamento guardado: descarta o que não serve e aceita o da versão antiga', () => {
   const e = L.estadoInicial();
-  const s = L.adicionarExercicio(e, 'B', { nome: 'Remada', series: '3' });
+  const [s, r, t] = ['Remada', 'Rosca', 'Puxada'].map(nome => L.adicionarExercicio(e, 'B', { nome, series: '3' }));
+  const base = { treino: 'B', data: '2026-12-28' };
   assert.equal(L.normalizarAndamento(null, e), null);
-  assert.equal(L.normalizarAndamento({ treino: 'F', data: '2026-12-28' }, e), null);
-  assert.equal(L.normalizarAndamento({ treino: 'B', data: 'x' }, e), null);
-  assert.deepEqual(L.normalizarAndamento({ treino: 'B', data: '2026-12-28', feitos: { [s.id]: 9, outro: 1 }, fim: 'x' }, e),
-    { treino: 'B', data: '2026-12-28', feitos: { [s.id]: 3 }, fim: null });
+  assert.equal(L.normalizarAndamento({ ...base, treino: 'F' }, e), null);
+  assert.equal(L.normalizarAndamento({ ...base, data: 'x' }, e), null);
+  assert.deepEqual(L.normalizarAndamento({ ...base, situacao: { [s.id]: 'feito', [r.id]: 'pulado', [t.id]: '<b>', outro: 'feito' }, fim: 'x' }, e),
+    { ...base, situacao: { [s.id]: 'feito', [r.id]: 'pulado' }, fim: null });
+  assert.deepEqual(L.normalizarAndamento({ ...base, feitos: { [s.id]: 3, [r.id]: 1 }, fim: 5 }, e),
+    { ...base, situacao: { [s.id]: 'feito' }, fim: 5 }, 'série parcial não conta como concluído');
 });
 
 test('histórico adulterado e número da carga', () => {
