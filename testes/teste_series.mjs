@@ -186,7 +186,7 @@ test('dados adulterados não passam: técnica, tipo e alvo vão para o HTML', ()
 
 test('ajuda: cobre as técnicas e não usa estilo embutido', () => {
   const html = ajudaCompleta();
-  for (const t of ['Drop-set', 'Cluster', 'Isometria', 'Por tempo', 'Bi-set', 'Cada lado', 'Cada halter', 'Conferir']) assert.ok(html.includes(t), t);
+  for (const t of ['Drop-set', 'Cluster', 'Isometria', 'Por tempo', 'Bi-set', 'Cada lado', 'Cada halter', 'Conferir', 'No smartwatch']) assert.ok(html.includes(t), t);
   assert.doesNotMatch(html, /style=|undefined/);
 });
 

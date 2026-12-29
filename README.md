@@ -5,7 +5,7 @@
 <p align="center">Seu caderno de treino no celular: fichas, cargas, calendário e avaliação física.<br>
 Funciona sem internet, sem anúncios e com os dados criptografados.</p>
 
-<p align="center"><strong>Versão 3.1.0</strong> · Android, iPhone e computador<br>
+<p align="center"><strong>Versão 3.1.1</strong> · Android, iPhone e computador<br>
 <a href="https://omarcosvinicius.github.io/old-gym/"><strong>Abrir o app</strong></a></p>
 
 ## Telas
@@ -57,6 +57,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 
 ## Versões
 
+- **3.1.1** (dezembro de 2026): a Ajuda explica como ver o exercício também no smartwatch.
 - **3.1.0** (dezembro de 2026): exercício atual e próximo na tela de bloqueio, com botão para concluir. Opcional, na aba Conta.
 - **3.0.0** (dezembro de 2026): novo padrão de séries, repetições e cargas, com conversão das fichas antigas; evolução por grupo de séries, ajuste só do dia e página de ajuda. Atualize todos os aparelhos: a versão antiga não abre os dados novos.
 - **2.2.0** (dezembro de 2026): o app passa a se chamar **Old Gym** (antes, Old Academy), com letreiro e endereço novos. Contas, treinos e backups continuam os mesmos.

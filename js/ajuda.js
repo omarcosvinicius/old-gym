@@ -29,7 +29,8 @@ const CADASTRO = [
 const TREINO = [
   ['Fiz diferente do planejado', '<p>Durante o treino, tudo já vem preenchido com a ficha. Toque no número da repetição ou na carga para mudar <b>só naquele dia</b>. Se saiu como planejado, toque direto em <b>Concluir</b>.</p>'],
   ['Exercício na tela de bloqueio', `<p>Em <b>Conta</b>, ligue <b>Treino na tela de bloqueio</b>. Durante o treino, uma notificação mostra o exercício atual e o próximo, na ordem da ficha.</p>
-    <p>O botão <b>Concluir</b> da notificação marca o exercício como planejado e passa para o próximo. Para mudar repetição ou carga, abra o app.</p>`],
+    <p>O botão <b>Concluir</b> da notificação marca o exercício como planejado e passa para o próximo. Para mudar repetição ou carga, abra o app.</p>
+    <p><b>No smartwatch:</b> abra o aplicativo do relógio no celular, entre em Notificações e libere o <b>Old Gym</b> na lista de aplicativos. Com o app instalado, é ele que precisa ser liberado, não o Chrome.</p>`],
   ['Quando a ficha muda', '<p>Se você usou mais carga ou ficou mais tempo do que o planejado, o app pergunta no fim se quer atualizar a ficha. Se fez menos, a ficha continua igual.</p>'],
   ['Como o app compara a evolução', `<p>Cada grupo é comparado com ele mesmo: séries de 8 com séries de 8.</p>
     <p><b>Evoluiu:</b> subiu a carga ou fez mais repetições com a mesma carga.</p>

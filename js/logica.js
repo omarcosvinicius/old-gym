@@ -4,7 +4,7 @@
 import * as S from './series.js';
 
 // Versão do app, mostrada na tela Conta. Mudar junto com o package.json.
-export const VERSAO_APP = '3.1.0';
+export const VERSAO_APP = '3.1.1';
 
 // Formato dos dados. Versão 2: treinos D a F, descanso e histórico de cargas. Versão 3: meta semanal e exercícios pulados.
 // Versão 4: séries, repetições e cargas em campos próprios (ver series.js), bi-set e repetições feitas no histórico.
