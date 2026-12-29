@@ -1,0 +1,45 @@
+// Textos da página de ajuda e do botão "Ver exemplos" do cadastro. Só texto fixo, sem nada digitado pela pessoa.
+const linha = (series, carga, tecnica = '') => `<span class="g"><span>${series}${tecnica ? ` <em>${tecnica}</em>` : ''}</span><b>${carga}</b></span>`;
+const exemplo = (nome, linhas, tipo = '') => `<div class="exemplo"><strong>${nome}</strong>${linhas.join('')}${tipo ? `<p class="tipo">${tipo}</p>` : ''}</div>`;
+
+const CADASTRO = [
+  ['Todas as séries iguais', `<p>Preencha uma linha só: quantas séries, quantas repetições e a carga.</p>
+    ${exemplo('Tríceps corda', [linha('4 × 12', '30 kg')])}`],
+  ['Repetições ou cargas diferentes (pirâmide)', `<p>Toque em <b>Adicionar séries diferentes</b> e use uma linha para cada grupo.</p>
+    ${exemplo('Remada baixa', [linha('2 × 12', '40 kg'), linha('2 × 10', '45 kg'), linha('1 × 6', '50 kg')])}`],
+  ['Faixa de repetições', '<p>Se a ficha pede de 8 a 10 repetições, escreva <b>8-10</b>.</p>'],
+  ['Como anotar a carga', `<p><b>Total:</b> o número da máquina ou da polia, ou o peso todo.</p>
+    <p><b>Cada lado:</b> o peso colocado em um lado da barra ou da máquina. Não precisa contar a barra.</p>
+    <p><b>Cada halter:</b> o peso de um halter só.</p>
+    <p><b>Sem carga:</b> prancha, abdominal ou peso do corpo.</p>
+    <p>Anote sempre do mesmo jeito. Assim o app compara certo.</p>
+    ${exemplo('Rosca direta', [linha('3 × 10', '14 kg')], 'Peso de cada halter')}`],
+  ['Drop-set', `<p>Baixar a carga e continuar sem descansar. Toque em <b>⋮</b> na linha, escolha <b>Drop-set</b> e separe com <b>+</b>: repetições 10+10 e carga 20+15.</p>
+    ${exemplo('Elevação na polia', [linha('3 × 10+10', '20 + 15 kg', 'drop-set')])}`],
+  ['Cluster', `<p>Uma série dividida em blocos, com pausas curtas. Toque em <b>⋮</b>, escolha <b>Cluster</b>, escreva os blocos (5+5+5) e a pausa em segundos.</p>
+    ${exemplo('Remada no cabo', [linha('2 × 10', '40 kg'), linha('3 × 5+5+5', '50 kg', 'cluster, 15s')])}`],
+  ['Isometria', `<p>Segurar parado e depois repetir. Toque em <b>⋮</b>, escolha <b>Isometria</b> e informe quantos segundos segura.</p>
+    ${exemplo('Cadeira adutora', [linha('3 × 15s + 12', '35 kg', 'isometria')])}`],
+  ['Exercício por tempo', `<p>Toque em <b>⋮</b>, escolha <b>Por tempo</b> e escreva <b>40s</b> ou <b>1min15s</b>.</p>
+    ${exemplo('Prancha', [linha('3 × 1min15s', '')])}`],
+  ['Bi-set', '<p>Cadastre os dois exercícios, um depois do outro. Na ficha, toque em <b>⋮</b> no primeiro e escolha <b>Fazer junto com o próximo</b>. Cada um guarda a própria carga. Para um tri-set, ligue também o segundo ao terceiro.</p>'],
+  ['Máquina e ajustes', '<p>Um lembrete seu: o número ou o nome da máquina, a posição do banco, a pegada. Aparece na ficha e durante o treino.</p>'],
+];
+
+const TREINO = [
+  ['Fiz diferente do planejado', '<p>Durante o treino, tudo já vem preenchido com a ficha. Toque no número da repetição ou na carga para mudar <b>só naquele dia</b>. Se saiu como planejado, toque direto em <b>Concluir</b>.</p>'],
+  ['Quando a ficha muda', '<p>Se você usou mais carga ou ficou mais tempo do que o planejado, o app pergunta no fim se quer atualizar a ficha. Se fez menos, a ficha continua igual.</p>'],
+  ['Como o app compara a evolução', `<p>Cada grupo é comparado com ele mesmo: séries de 8 com séries de 8.</p>
+    <p><b>Evoluiu:</b> subiu a carga ou fez mais repetições com a mesma carga.</p>
+    <p><b>Mais carga, menos repetições:</b> o app mostra a troca, sem dizer se foi melhor ou pior.</p>
+    <p><b>Abaixo do último:</b> um dia ruim acontece. O próximo treino mostra para onde vai.</p>
+    <p>Para ver, toque nas séries do exercício, na ficha.</p>`],
+  ['O que é o botão Conferir', '<p>O exercício veio do cadastro antigo e algo não ficou claro, como "14/14", que pode ser cada lado ou cada halter. Abra, confira e salve.</p>'],
+];
+
+const lista = topicos => topicos.map(([titulo, html]) => `<details class="topico"><summary>${titulo}</summary><div>${html}</div></details>`).join('');
+
+export const ajudaCadastro = () => lista(CADASTRO);
+export const ajudaCompleta = () => `
+  <h2 class="grupo">Cadastrar o treino</h2>${lista(CADASTRO)}
+  <h2 class="grupo">Treinar e evoluir</h2>${lista(TREINO)}`;

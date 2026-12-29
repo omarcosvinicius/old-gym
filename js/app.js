@@ -1,6 +1,8 @@
 // Telas do app "Old Gym". As regras ficam em logica.js.
 import * as L from './logica.js';
+import * as S from './series.js';
 import * as R from './resumo.js';
+import { ajudaCadastro, ajudaCompleta } from './ajuda.js';
 import { criarCliente, criarSincronizador } from './nuvem.js';
 import { SENHA_MINIMA, criarCofre, criarConta } from './conta.js';
 import * as C from './cripto.js';
@@ -13,7 +15,7 @@ const CHAVE_ANDAMENTO = 'meu-treino-andamento'; // treino em curso: fica só nes
 const ABAS = ['treinos', 'calendario', 'avaliacoes', 'dados'];
 
 const hoje = new Date();
-const ui = { aba: 'treinos', treino: 'A', ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, avaliacao: null, medida: 'peso', treinando: false };
+const ui = { aba: 'treinos', treino: 'A', ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, avaliacao: null, medida: 'peso', treinando: false, ajuda: false };
 let estado = carregar();
 let andamento = carregarAndamento();
 
@@ -307,6 +309,18 @@ const confirmar = (titulo, texto, sim, perigo = false, nao = 'Cancelar') => abri
   <button class="botao vazado" data-acao="aviso-nao">${esc(nao)}</button>
   <button class="botao${perigo ? ' perigo' : ''}" data-acao="aviso-sim">${esc(sim)}</button>`);
 
+// Janela por cima do formulário, para escolher uma opção ou ler a ajuda sem perder o que foi digitado.
+// Devolve o data-id do botão tocado, ou false se a pessoa fechou.
+function abrirPorCima(titulo, html) {
+  responderAviso?.(false);
+  const a = $('#aviso');
+  a.innerHTML = `<div class="folha" role="dialog" aria-modal="true" aria-label="${esc(titulo)}">
+    <div class="linha"><h2>${esc(titulo)}</h2><button type="button" class="mini" data-acao="aviso-nao">Fechar</button></div>${html}</div>`;
+  a.hidden = false;
+  a.querySelector('button').focus();
+  return new Promise(ok => { responderAviso = ok; });
+}
+
 function fecharAviso(resposta) {
   const responder = responderAviso;
   responderAviso = null;
@@ -337,7 +351,7 @@ function render() {
   else if (ui.aba === 'treinos') html = ui.treinando ? telaTreinando() : telaTreinos();
   else if (ui.aba === 'calendario') html = telaCalendario();
   else if (ui.aba === 'avaliacoes') html = ui.avaliacao ? telaAvaliacao() : telaAvaliacoes();
-  else html = telaDados();
+  else html = ui.ajuda ? telaAjuda() : telaDados();
   $('#conteudo').innerHTML = html;
   desenharDescanso();
 }
@@ -346,6 +360,7 @@ function trocarAba(aba) {
   if (!ABAS.includes(aba)) return;
   ui.aba = aba;
   ui.avaliacao = null;
+  ui.ajuda = false;
   history.replaceState(null, '', '#' + aba);
   render();
   window.scrollTo(0, 0);
@@ -356,22 +371,32 @@ const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const tituloTreino = t => (t.foco ? esc(t.foco) : `Treino ${t.id}`);
 const acharExercicio = (treino, id) => estado.treinos.find(t => t.id === treino)?.exercicios.find(x => x.id === id);
 
+// Um exercício, ou os que são feitos juntos (bi-set).
+const itemBloco = (bloco, desenhar) => `<li class="exercicio${bloco.length > 1 ? ' par' : ''}">${
+  bloco.length > 1 ? `<p class="selo-par">${bloco.length === 2 ? 'Bi-set' : bloco.length === 3 ? 'Tri-set' : 'Série gigante'}</p>` : ''}${bloco.map(desenhar).join('')}</li>`;
+const fraseTipo = ex => (S.TIPOS_CARGA[ex.tipo].frase ? `<p class="tipo">${S.TIPOS_CARGA[ex.tipo].frase}</p>` : '');
+
+function itemFicha(ex) {
+  const grupos = ex.grupos.map(g => {
+    const tecnica = S.textoTecnica(g);
+    return `<span class="g"><span>${S.textoGrupo(g)}${tecnica ? ` <em>${tecnica}</em>` : ''}</span><b class="condensado">${S.textoCarga(g.cargas)}</b></span>`;
+  }).join('');
+  return `<div class="ex">
+    <div class="linha"><h3>${esc(ex.nome)}</h3>
+      <span class="ex-lado">${ex.conferir ? `<button class="mini conferir" data-acao="editar-exercicio" data-id="${ex.id}">Conferir</button>` : ''}
+      <button class="simbolo" data-acao="menu-exercicio" data-id="${ex.id}" aria-label="Opções de ${esc(ex.nome)}">⋮</button></span></div>
+    <button class="grupos" data-acao="evolucao" data-id="${ex.id}" aria-label="Evolução de ${esc(ex.nome)}">${grupos}</button>
+    ${fraseTipo(ex)}
+    ${ex.obs ? `<p class="ex-obs">${esc(ex.obs)}</p>` : ''}
+  </div>`;
+}
+
 function telaTreinos() {
   const t = L.acharTreino(estado, ui.treino);
   const ids = estado.treinos.map(x => x.id);
   const ultimo = L.ultimoDia(estado, t.id);
-  const itens = t.exercicios.map(ex => {
-    const series = esc(L.descricaoSeries({ ...ex, carga: '' }));
-    return `
-    <li class="exercicio">
-      <div><h3>${esc(ex.nome)}</h3>${series ? `<p class="suave">${series}</p>` : ''}</div>
-      <div class="ex-lado">
-        <button class="bt-carga" data-acao="carga" data-id="${ex.id}"><small>Carga</small><b class="condensado">${esc(ex.carga) || '—'}</b></button>
-        <button class="simbolo" data-acao="menu-exercicio" data-id="${ex.id}" aria-label="Opções de ${esc(ex.nome)}">⋮</button>
-      </div>
-      ${ex.obs ? `<p class="ex-obs">${esc(ex.obs)}</p>` : ''}
-    </li>`;
-  }).join('');
+  const itens = L.emBlocos(t.exercicios).map(bloco => itemBloco(bloco, itemFicha)).join('');
+  const conferir = t.exercicios.filter(ex => ex.conferir).length;
   const numeros = `${contar(t.exercicios.length, 'exercício', 'exercícios')}, ${
     contar(t.exercicios.reduce((n, ex) => n + L.totalSeries(ex), 0), 'série', 'séries')}.`;
 
@@ -382,6 +407,7 @@ function telaTreinos() {
     </div>
     <div class="linha"><h1>${tituloTreino(t)}</h1><button class="mini" data-acao="editar-treino">Editar</button></div>
     ${itens ? `<p class="suave">${numeros}${ultimo ? ` Último treino ${t.id}: ${L.dataBR(ultimo).slice(0, 5)}` : ''}</p>` : ''}
+    ${conferir ? `<p class="nota">${contar(conferir, 'exercício do cadastro antigo precisa', 'exercícios do cadastro antigo precisam')} de conferência.</p>` : ''}
     ${andamento
       ? `<button class="botao" data-acao="continuar-treino">Continuar treino ${andamento.treino}</button>`
       : itens ? `<button class="botao" data-acao="iniciar-treino">Iniciar treino ${t.id}</button>` : ''}
@@ -431,6 +457,8 @@ function menuExercicio(id) {
     <div class="menu">
       <button data-acao="subir" data-id="${id}" ${i === 0 ? 'disabled' : ''}><b>↑</b>Mover para cima</button>
       <button data-acao="descer" data-id="${id}" ${i === lista.length - 1 ? 'disabled' : ''}><b>↓</b>Mover para baixo</button>
+      <button data-acao="juntar" data-id="${id}" ${i === lista.length - 1 ? 'disabled' : ''}><b>+</b>${lista[i].junto ? 'Separar do próximo' : 'Fazer junto com o próximo (bi-set)'}</button>
+      <button data-acao="evolucao" data-id="${id}"><b>↗\uFE0E</b>Ver evolução</button>
       <button data-acao="editar-exercicio" data-id="${id}"><b>✎\uFE0E</b>Editar exercício</button>
     </div>`);
 }
@@ -438,28 +466,125 @@ function menuExercicio(id) {
 // --- Modo treino ---
 function itemTreinando(ex) {
   const s = andamento.situacao[ex.id];
-  const series = L.descricaoSeries({ ...ex, carga: '' });
+  const nome = `<h3>${esc(ex.nome)}</h3>`;
+  const valores = L.valoresDeHoje(andamento, ex);
   if (s === 'feito') {
-    return `<li class="exercicio feito">
-      <div><h3>${esc(ex.nome)}</h3><p class="suave">${esc([series, ex.carga].filter(Boolean).join(', ')) || 'Concluído'}</p></div>
+    const nomes = S.alvos(ex.grupos);
+    const feito = valores.map((v, i) => [S.textoCarga(v.cargas), S.textoFeitas(nomes[i], v.feitas)].filter(Boolean).join(': ') || S.textoGrupo(ex.grupos[i]));
+    return `<div class="ex feito linha">
+      <div>${nome}${feito.map(f => `<p class="suave">${f}</p>`).join('')}</div>
       <div class="ex-lado"><button class="mini" data-acao="refazer-exercicio" data-id="${ex.id}">Desfazer</button><span class="selo" role="img" aria-label="Concluído">✓</span></div>
-    </li>`;
+    </div>`;
   }
   if (s === 'pulado') {
-    return `<li class="exercicio pulado">
-      <div><h3>${esc(ex.nome)}</h3><p class="suave">Pulado hoje</p></div>
+    return `<div class="ex pulado linha">
+      <div>${nome}<p class="suave">Pulado hoje</p></div>
       <button class="mini" data-acao="refazer-exercicio" data-id="${ex.id}">Fazer agora</button>
-    </li>`;
+    </div>`;
   }
-  return `<li class="exercicio">
-    <div><h3>${esc(ex.nome)}</h3>${series ? `<p class="suave">${esc(series)}</p>` : ''}</div>
-    <button class="concluir condensado" data-acao="concluir-exercicio" data-id="${ex.id}">Concluir</button>
+  return `<div class="ex">
+    <div class="linha">${nome}<button class="concluir condensado" data-acao="concluir-exercicio" data-id="${ex.id}">Concluir</button></div>
+    ${fraseTipo(ex)}
     ${ex.obs ? `<p class="ex-obs">${esc(ex.obs)}</p>` : ''}
-    <div class="ex-pe">
-      <label class="carga"><small>Carga</small><input data-carga="${ex.id}" value="${esc(ex.carga)}" placeholder="Ex.: 20 kg" autocomplete="off" enterkeyhint="done"></label>
-      <button class="mini" data-acao="pular-exercicio" data-id="${ex.id}">Pular</button>
-    </div>
-  </li>`;
+    ${ex.grupos.map((g, i) => grupoTreinando(ex, g, i, valores[i])).join('')}
+    <button class="mini pular" data-acao="pular-exercicio" data-id="${ex.id}">Pular</button>
+  </div>`;
+}
+
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function grupoTreinando(ex, g, i, v) {
+  const plano = S.planejado(ex)[i];
+  const alvo = S.alvos(ex.grupos)[i];
+  const tecnica = S.textoTecnica(g);
+  const legenda = [g.max && `${S.textoReps(g)} repetições`, tecnica && (g.tecnica === 'isometria' ? `isometria de ${g.segundos}s antes` : tecnica)].filter(Boolean).join(', ');
+  const dados = `data-id="${ex.id}" data-grupo="${i}"`;
+  const mudou = igual(v.cargas, plano.cargas) ? '' : ' mudou';
+  const series = v.feitas.map((f, s) => `<button class="serie condensado${igual(f, plano.feitas[s]) ? '' : ' mudou'}" data-acao="mudar-serie" ${dados} data-serie="${s}" aria-label="Série ${s + 1}: ${S.textoFeitas(alvo, [f])}. Mudar só hoje">${S.textoFeitas(alvo, [f])}</button>`).join('');
+  const carga = ex.tipo === 'sem' ? ''
+    : g.tecnica === 'drop' ? `<button class="carga-hoje condensado${mudou}" data-acao="mudar-cargas" ${dados} aria-label="Mudar as cargas só hoje">${S.textoCarga(v.cargas) || 'Carga'}</button>`
+      : `<label class="carga-hoje${mudou}"><input class="condensado" data-carga="${ex.id}" data-grupo="${i}" value="${L.paraCampo(v.cargas[0])}" inputmode="decimal" placeholder="—" autocomplete="off" enterkeyhint="done" aria-label="Carga de hoje, ${S.textoGrupo(g)}"><small>kg</small></label>`;
+  return `${legenda ? `<p class="tipo legenda">${legenda}</p>` : ''}
+    <div class="grupo-hoje"><div class="series">${series || `<span class="suave">${S.textoGrupo(g)}</span>`}</div>${carga}</div>`;
+}
+
+const exercicioDeHoje = id => (andamento ? acharExercicio(andamento.treino, id) : undefined);
+
+function mudarHoje(ex, grupo, mudanca) {
+  L.ajustarHoje(andamento, ex, grupo, mudanca);
+  guardarAndamento(andamento);
+}
+
+// Repetições (ou tempo) de uma série, só no treino de hoje.
+function janelaSerie(id, grupo, serie) {
+  const ex = exercicioDeHoje(id);
+  const v = ex && L.valoresDeHoje(andamento, ex)[grupo];
+  if (!v || v.feitas[serie] === undefined) return;
+  const tempo = ex.grupos[grupo].tecnica === 'tempo';
+  const partes = [v.feitas[serie]].flat();
+  abrirModal(`
+    ${cabecalho(esc(ex.nome))}
+    <p class="suave">Série ${serie + 1} de ${v.feitas.length}. Muda só hoje.</p>
+    <form id="form-serie">
+      <p class="erro" role="alert"></p>
+      ${partes.map((p, i) => `<label>${tempo ? 'Tempo' : 'Repetições feitas'}${partes.length > 1 ? `, parte ${i + 1}` : ''}
+        <span class="contador">${tempo ? '' : `<button type="button" class="mini" data-passo="-1" aria-label="Menos">−</button>`}<input class="grande condensado" name="p${i}" value="${tempo ? S.formatarTempo(p) : p}" ${tempo ? '' : 'inputmode="numeric"'} autocomplete="off" enterkeyhint="done">${tempo ? '' : `<button type="button" class="mini" data-passo="1" aria-label="Mais">+</button>`}</span></label>`).join('')}
+      <button type="submit" class="botao">Salvar</button>
+    </form>`);
+  $('#form-serie').addEventListener('click', e => {
+    const passo = e.target.closest('[data-passo]');
+    if (!passo) return;
+    e.preventDefault();
+    const campo = passo.parentElement.querySelector('input');
+    campo.value = Math.min(999, Math.max(0, (parseInt(campo.value, 10) || 0) + Number(passo.dataset.passo)));
+  });
+  aoAjustar('#form-serie', d => {
+    const novas = partes.map((_, i) => {
+      const lido = tempo ? S.lerSegundos(d[`p${i}`]) ?? (/^\d{1,4}$/.test(d[`p${i}`].trim()) ? Number(d[`p${i}`]) : null) : (/^\d{1,3}$/.test(d[`p${i}`].trim()) ? Number(d[`p${i}`]) : null);
+      if (lido === null) throw new Error(tempo ? 'Tempo inválido. Ex.: 40s ou 1min15s.' : 'Use só números, de 0 a 999.');
+      return lido;
+    });
+    return { serie, feita: Array.isArray(v.feitas[serie]) ? novas : novas[0] };
+  }, id, grupo);
+}
+
+// Cargas do drop-set, só no treino de hoje.
+function janelaCargas(id, grupo) {
+  const ex = exercicioDeHoje(id);
+  const v = ex && L.valoresDeHoje(andamento, ex)[grupo];
+  if (!v) return;
+  abrirModal(`
+    ${cabecalho(esc(ex.nome))}
+    <p class="suave">Cargas do drop-set. Muda só hoje.</p>
+    <form id="form-cargas">
+      <p class="erro" role="alert"></p>
+      ${v.cargas.map((c, i) => `<label>Parte ${i + 1} (kg)<input class="grande condensado" name="p${i}" value="${L.paraCampo(c)}" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>`).join('')}
+      <button type="submit" class="botao">Salvar</button>
+    </form>`);
+  aoAjustar('#form-cargas', d => ({ cargas: v.cargas.map((_, i) => lerCarga(d[`p${i}`])) }), id, grupo);
+}
+
+function lerCarga(texto) {
+  const n = L.parseNumero(texto);
+  if (texto.trim() && (n === null || n < 0 || n > 2000)) throw new Error('Carga inválida. Use só o número. Ex.: 22,5.');
+  return n;
+}
+
+function aoAjustar(seletor, ler, id, grupo) {
+  const form = $(seletor);
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    try {
+      const mudanca = ler(Object.fromEntries(new FormData(form)));
+      const ex = exercicioDeHoje(id); // a ficha pode ter mudado pela nuvem com a janela aberta
+      if (ex) mudarHoje(ex, grupo, mudanca);
+    } catch (err) {
+      mostrarErro(form, err.message);
+      return;
+    }
+    fecharModal();
+    render();
+  });
 }
 
 function telaTreinando() {
@@ -475,7 +600,8 @@ function telaTreinando() {
     <h1>Treino ${t.id}</h1>
     <p class="suave" role="status">${texto}</p>
     <div class="trilho" aria-hidden="true">${t.exercicios.map(ex => `<i class="${andamento.situacao[ex.id] ?? ''}"></i>`).join('')}</div>
-    <ol class="lista">${t.exercicios.map(itemTreinando).join('')}</ol>
+    <p class="tipo">Fez diferente? Toque no número para mudar só hoje.</p>
+    <ol class="lista">${L.emBlocos(t.exercicios).map(b => itemBloco(b, itemTreinando)).join('')}</ol>
     <button class="botao${travado ? ' travado' : ''}" data-acao="concluir-treino" ${travado ? 'disabled' : ''}>${travado || 'Concluir treino'}</button>
     <button class="mini cancelar" data-acao="cancelar-treino">Cancelar treino</button>`;
 }
@@ -542,12 +668,29 @@ async function concluirTreino() {
   if (marcado && marcado !== treino && !await confirmar(`Trocar para o treino ${treino}?`,
     `O dia ${L.dataBR(data)} já está marcado com o treino ${marcado}.`, 'Trocar')) return;
   if (andamento?.treino !== treino) return;
-  L.concluirAndamento(estado, andamento);
+  const acima = L.concluirAndamento(estado, andamento);
   encerrarAndamento();
   salvar();
   render();
   window.scrollTo(0, 0);
-  avisar(`Treino ${treino} concluído!`, `Marcado no calendário. Nesta semana: ${R.treinosDaSemana(estado, data)} de ${estado.meta}.`);
+  const semana = `Marcado no calendário. Nesta semana: ${R.treinosDaSemana(estado, data)} de ${estado.meta}.`;
+  if (acima.length) perguntarFicha(treino, acima, semana);
+  else avisar(`Treino ${treino} concluído!`, semana);
+}
+
+// Fez mais do que o planejado: a pessoa escolhe o que passa a valer na ficha. Fechar = só hoje.
+function perguntarFicha(treino, acima, semana) {
+  const valor = v => (v.cargas ? S.textoCarga(v.cargas) || 'sem carga' : S.formatarTempo(v.segundos));
+  abrirModal(`
+    <h2>Treino ${treino} concluído!</h2>
+    <p>${semana}</p>
+    <form id="form-atualizar">
+      <h3 class="grupo">Atualizar a ficha?</h3>
+      <p class="suave">Você fez mais do que o planejado:</p>
+      ${acima.map((a, i) => `<label class="marcar"><input type="checkbox" name="m${i}" checked><span><strong>${esc(a.nome)}</strong><br>${S.nomeDoAlvo(a.alvo)}: de ${valor(a.de)} para ${valor(a.para)}</span></label>`).join('')}
+      <div class="botoes"><button type="button" class="botao vazado" data-acao="fechar-modal">Só hoje</button><button type="submit" class="botao">Atualizar</button></div>
+    </form>`);
+  aoSalvar('#form-atualizar', d => L.atualizarFicha(estado, treino, acima.filter((_, i) => d[`m${i}`])));
 }
 
 // --- Gráficos ---
@@ -567,44 +710,119 @@ function escolherPonto(ponto) {
   graf.querySelector('.graf-valor').textContent = ponto.dataset.ponto;
 }
 
-function janelaCarga(id) {
+function janelaEvolucao(id) {
   const ex = acharExercicio(ui.treino, id);
   if (!ex) return;
-  const pontos = ex.historico.map(h => ({ data: h.data, valor: L.numeroDaCarga(h.carga) })).filter(p => p.valor !== null);
+  const resumo = S.resumoEvolucao(ex);
+  const pontos = S.pontosDeCarga(ex);
+  const grupos = S.evolucao(ex);
+  const soltos = [...ex.historico].reverse().filter(h => !h.grupos); // pulados e textos antigos
+  const nome = alvo => { const n = S.nomeDoAlvo(alvo); return n[0].toUpperCase() + n.slice(1); };
   abrirModal(`
     ${cabecalho(esc(ex.nome))}
-    <form id="form-carga">
-      <p class="erro" role="alert"></p>
-      <label>Carga atual<input class="grande condensado" name="carga" value="${esc(ex.carga)}" placeholder="Ex.: 20 kg" autocomplete="off" enterkeyhint="done"></label>
-      <button type="submit" class="botao">Salvar carga</button>
-    </form>
+    ${fraseTipo(ex)}
+    ${resumo ? blocoResumo({ frase: resumo.titulo, detalhes: [resumo.detalhe] }) : ''}
+    ${pontos.length > 1 ? cartaoGrafico(pontos, { rotulo: 'Maior carga do dia', unidade: 'kg' }) : ''}
     <div class="historico">
-      <h3>Últimos treinos</h3>
-      ${pontos.length > 1 ? cartaoGrafico(pontos, { rotulo: 'Carga', unidade: '' }) : ''}
-      ${[...ex.historico].reverse().map(h => `<p><span>${L.dataBR(h.data)}</span>${h.pulado ? '<span class="suave">pulado</span>' : `<strong>${esc(h.carga)}</strong>`}</p>`).join('')
-        || '<p class="suave">As cargas aparecem aqui quando você concluir um treino.</p>'}
-    </div>`);
-  const treino = ui.treino;
-  aoSalvar('#form-carga', d => L.definirCarga(estado, treino, id, d.carga));
+      ${grupos.map(g => `<h3 class="grupo">${nome(g.alvo)}</h3>${g.dias.map(d => `<p><span><small>${L.dataBR(d.data)}</small><br><strong>${
+        [S.textoCarga(d.cargas), S.textoFeitas(g.alvo, d.feitas)].filter(Boolean).join(': ')}</strong></span><span class="${['subiu', 'mais'].includes(d.resultado) ? 'subiu' : 'suave'}">${d.texto}</span></p>`).join('')}`).join('')}
+      ${soltos.length ? `<h3 class="grupo">Outros dias</h3>${soltos.map(h => `<p><span>${L.dataBR(h.data)}</span>${h.pulado ? '<span class="suave">pulado</span>' : `<strong>${esc(h.carga)}</strong>`}</p>`).join('')}` : ''}
+      ${ex.historico.length ? '' : '<p class="suave">A evolução aparece aqui quando você concluir um treino.</p>'}
+    </div>
+    <button class="botao vazado" data-acao="editar-exercicio" data-id="${ex.id}">Editar exercício</button>`);
 }
+
+const LINHA_VAZIA = { series: '', reps: '', carga: '', tecnica: 'normal', extra: '' };
+const DICAS = { drop: 'Drop-set: separe com +, como 10+10 e 20+15', tempo: 'Por tempo: 40s ou 1min15s' };
+const EXTRAS = { cluster: 'Cluster, pausa em segundos', isometria: 'Isometria, segura quantos segundos' };
 
 function formExercicio(ex) {
   const treino = ui.treino;
+  let linhas = ex ? ex.grupos.map(S.paraLinha) : [{ ...LINHA_VAZIA }];
+  const { antigo } = ex ?? {};
   abrirModal(`
     ${cabecalho(ex ? 'Editar exercício' : `Novo exercício no treino ${treino}`)}
     <form id="form-ex">
       <p class="erro" role="alert"></p>
+      ${ex?.conferir && antigo ? `<p class="conversao">Confira se ficou certo e salve. Antes estava assim: séries <b>${esc(antigo.series) || '—'}</b>, repetições <b>${esc(antigo.repeticoes) || '—'}</b>, carga <b>${esc(antigo.carga) || '—'}</b>.</p>` : ''}
       <label>Exercício<input name="nome" value="${esc(ex?.nome)}" placeholder="Ex.: Supino reto" autocomplete="off"></label>
-      <div class="duas">
-        <label>Séries<input name="series" inputmode="numeric" value="${esc(ex?.series)}" placeholder="4" autocomplete="off"></label>
-        <label>Repetições<input name="repeticoes" value="${esc(ex?.repeticoes)}" placeholder="10 ou 8-12" autocomplete="off"></label>
-      </div>
-      <label>Carga (opcional)<input name="carga" value="${esc(ex?.carga)}" placeholder="Ex.: 20 kg" autocomplete="off"></label>
-      <label>Observação<textarea name="obs" rows="3" placeholder="Ex.: descer devagar, banco na posição 3">${esc(ex?.obs)}</textarea></label>
+      <fieldset class="tipos"><legend>Como você anota a carga</legend>
+        ${Object.entries(S.TIPOS_CARGA).map(([k, v]) => `<label><input type="radio" name="tipo" value="${k}" ${k === (ex?.tipo ?? 'total') ? 'checked' : ''}><span>${v.nome}</span></label>`).join('')}
+      </fieldset>
+      <div class="linha titulo-series"><span class="suave">Séries</span><button type="button" class="mini" data-op="ajuda">Ver exemplos</button></div>
+      <div id="linhas"></div>
+      <button type="button" class="botao vazado" data-op="nova">Adicionar séries diferentes</button>
+      <label>Máquina e ajustes (opcional)<textarea name="obs" rows="2" placeholder="Ex.: máquina 12, banco na posição 3">${esc(ex?.obs)}</textarea></label>
       <button type="submit" class="botao">Salvar</button>
       ${ex ? `<button type="button" class="botao perigo" data-acao="excluir-exercicio" data-id="${ex.id}">Excluir exercício</button>` : ''}
     </form>`);
-  aoSalvar('#form-ex', d => (ex ? L.editarExercicio(estado, treino, ex.id, d) : L.adicionarExercicio(estado, treino, d)));
+  const form = $('#form-ex');
+
+  const guardar = () => form.querySelectorAll('.linha-serie').forEach((el, i) => {
+    el.querySelectorAll('[data-campo]').forEach(c => { linhas[i][c.dataset.campo] = c.value; });
+  });
+  function desenhar() {
+    form.classList.toggle('sem-carga', form.elements.tipo.value === 'sem');
+    $('#linhas').innerHTML = `<div class="colunas" aria-hidden="true"><small>Séries</small><i></i><small>Repetições</small><small class="col-carga">Carga (kg)</small><i></i></div>${linhas.map((l, i) => {
+      const n = linhas.length > 1 ? ` do grupo ${i + 1}` : '';
+      const reps = { normal: '10 ou 8-10', drop: '10+10', cluster: '5+5+5', isometria: '10', tempo: '1min15s' }[l.tecnica];
+      return `<div class="linha-serie">
+        <input data-campo="series" value="${esc(l.series)}" inputmode="numeric" placeholder="3" autocomplete="off" aria-label="Séries${n}"><i>×</i>
+        <input data-campo="reps" value="${esc(l.reps)}" placeholder="${reps}" autocomplete="off" aria-label="${l.tecnica === 'tempo' ? 'Tempo' : 'Repetições'}${n}">
+        <input class="col-carga" data-campo="carga" value="${esc(l.carga)}" ${l.tecnica === 'drop' ? 'placeholder="20+15"' : 'inputmode="decimal" placeholder="20"'} autocomplete="off" aria-label="Carga${n}">
+        <button type="button" class="simbolo" data-op="opcoes" data-i="${i}" aria-label="Opções das séries${n}">⋮</button>
+        ${EXTRAS[l.tecnica] ? `<label class="extra">${EXTRAS[l.tecnica]}<input data-campo="extra" value="${esc(l.extra)}" inputmode="numeric" autocomplete="off"></label>` : ''}
+        ${DICAS[l.tecnica] ? `<p class="extra">${DICAS[l.tecnica]}</p>` : ''}
+      </div>`;
+    }).join('')}`;
+  }
+  desenhar();
+
+  async function opcoes(i) {
+    const escolha = await abrirPorCima('Opções destas séries', `<div class="menu">
+      ${Object.entries(S.TECNICAS).map(([k, v]) => `<button type="button" class="${k === linhas[i].tecnica ? 'marcado' : ''}" data-acao="aviso-escolha" data-id="${k}"><span>${v.nome}<small>${v.exemplo}</small></span></button>`).join('')}
+      ${linhas.length > 1 ? '<button type="button" class="remover" data-acao="aviso-escolha" data-id="remover"><span>Remover estas séries</span></button>' : ''}
+    </div>`);
+    if (!escolha || !form.isConnected) return;
+    if (escolha === 'remover') linhas.splice(i, 1);
+    else if (escolha !== linhas[i].tecnica) {
+      linhas[i].extra = EXTRAS[escolha] ? '10' : '';
+      // "10+10" não serve para séries normais, e "1min15s" não é repetição.
+      if (!/^\d+$/.test(linhas[i].reps) || escolha === 'tempo' || linhas[i].tecnica === 'tempo') linhas[i].reps = '';
+      if (linhas[i].carga.includes('+')) linhas[i].carga = '';
+      linhas[i].tecnica = escolha;
+    }
+    desenhar();
+  }
+
+  form.addEventListener('click', e => {
+    const b = e.target.closest('[data-op]');
+    if (!b) return;
+    guardar();
+    if (b.dataset.op === 'ajuda') abrirPorCima('Como cadastrar', ajudaCadastro());
+    if (b.dataset.op === 'opcoes') opcoes(Number(b.dataset.i));
+    if (b.dataset.op === 'nova') {
+      if (linhas.length >= 12) return;
+      linhas.push({ ...LINHA_VAZIA });
+      desenhar();
+      form.querySelector('.linha-serie:last-child input').focus();
+    }
+  });
+  form.addEventListener('change', e => { if (e.target.name === 'tipo') { guardar(); desenhar(); } });
+  aoSalvar('#form-ex', d => {
+    if (!d.nome.trim()) throw new Error('Informe o nome do exercício.');
+    guardar();
+    const grupos = linhas.map((l, i) => {
+      try {
+        return S.lerLinha(d.tipo === 'sem' ? { ...l, carga: '' } : l);
+      } catch (err) {
+        throw linhas.length > 1 ? new Error(`Grupo ${i + 1}: ${err.message}`) : err;
+      }
+    });
+    const novo = { nome: d.nome, tipo: d.tipo, obs: d.obs, grupos };
+    if (ex) L.editarExercicio(estado, treino, ex.id, novo);
+    else L.adicionarExercicio(estado, treino, novo);
+  });
 }
 
 // --- Calendário ---
@@ -892,6 +1110,14 @@ function janelaInstalar(sistema) {
     ${escolhido ? `<ol class="passos">${escolhido.passos.map(p => `<li>${p}</li>`).join('')}</ol><p class="suave">${escolhido.nota}</p>` : ''}`);
 }
 
+function telaAjuda() {
+  return `
+    <button class="mini" data-acao="fechar-ajuda">‹ Conta</button>
+    <h1>Ajuda</h1>
+    <p class="suave">Toque em um assunto para abrir.</p>
+    ${ajudaCompleta()}`;
+}
+
 // --- Conta e backup ---
 function telaDados() {
   const temDono = cliente && (cliente.sessao() || sinc.estado().usuario);
@@ -908,7 +1134,7 @@ function telaDados() {
         <label class="botao vazado">Importar<input type="file" id="importar" accept="application/json,.json" hidden></label>
       </div>
     </section>
-    <section class="secao"><button class="botao vazado" data-acao="instalar">Instalar no celular</button></section>
+    <section class="secao"><div class="botoes"><button class="botao vazado" data-acao="ajuda">Ajuda</button><button class="botao vazado" data-acao="instalar">Instalar</button></div></section>
     ${temDono ? '<section class="secao"><button class="botao perigo" data-acao="sair">Sair e apagar deste aparelho</button></section>' : ''}
     ${rodape}`;
 }
@@ -1090,7 +1316,14 @@ document.addEventListener('click', async e => {
         encerrarAndamento(); render(); window.scrollTo(0, 0);
       }
       break;
-    case 'carga': janelaCarga(id); break;
+    case 'evolucao': janelaEvolucao(id); break;
+    case 'mudar-serie': janelaSerie(id, Number(alvo.dataset.grupo), Number(alvo.dataset.serie)); break;
+    case 'mudar-cargas': janelaCargas(id, Number(alvo.dataset.grupo)); break;
+    case 'juntar':
+      if (acharExercicio(ui.treino, id) && L.alternarJunto(estado, ui.treino, id)) { salvar(); fecharModal(); render(); }
+      break;
+    case 'ajuda': ui.ajuda = true; render(); window.scrollTo(0, 0); break;
+    case 'fechar-ajuda': ui.ajuda = false; render(); window.scrollTo(0, 0); break;
     case 'menu-exercicio': menuExercicio(id); break;
     case 'novo-exercicio': formExercicio(null); break;
     case 'editar-exercicio': formExercicio(acharExercicio(ui.treino, id)); break;
@@ -1143,6 +1376,7 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'aviso-sim': fecharAviso(true); break;
+    case 'aviso-escolha': fecharAviso(id); break;
     case 'aviso-nao': fecharAviso(false); break;
     case 'fechar-modal': if (!ocupado) fecharModal(); break;
   }
@@ -1152,10 +1386,18 @@ document.addEventListener('change', e => {
   if (e.target.id === 'importar') importar(e.target);
   if (e.target.id === 'medida') { ui.medida = e.target.value; render(); }
   if (e.target.id === 'tempo-descanso') { L.definirDescanso(estado, e.target.value); salvar(); }
-  const { carga } = e.target.dataset; // campo de carga do modo treino
-  if (carga && andamento && acharExercicio(andamento.treino, carga)) {
-    L.definirCarga(estado, andamento.treino, carga, e.target.value);
-    salvar();
+  const { carga, grupo } = e.target.dataset; // campo de carga do modo treino
+  const ex = carga && exercicioDeHoje(carga);
+  if (ex) {
+    const i = Number(grupo);
+    try {
+      mudarHoje(ex, i, { cargas: [lerCarga(e.target.value)] });
+    } catch (err) {
+      e.target.value = L.paraCampo(L.valoresDeHoje(andamento, ex)[i]?.cargas[0]);
+      avisar('Não entendi a carga', err.message);
+    }
+    // Sem redesenhar a tela: o toque que tirou o cursor do campo pode ser no botão "Concluir".
+    e.target.parentElement.classList.toggle('mudou', !igual(L.valoresDeHoje(andamento, ex)[i]?.cargas, S.planejado(ex)[i]?.cargas));
   }
 });
 

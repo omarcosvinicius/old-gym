@@ -14,7 +14,7 @@ try{
  await tela(393);await dorme(400);
  await js(`const L=await import('./js/logica.js');const e=L.estadoInicial();L.definirFoco(e,'A','Peito e tríceps');
   const s=L.adicionarExercicio(e,'A',{nome:'Supino reto',series:'2',repeticoes:'8-12',carga:'22 kg',obs:'Banco na posição 3'});L.adicionarExercicio(e,'A',{nome:'Prancha <b>x</b>'});
-  s.historico=[{data:'2026-11-02',carga:'18 kg'},{data:'2026-11-20',carga:'20 kg'}];
+  s.historico=[['2026-11-02',18],['2026-11-20',20]].map(([data,c])=>({data,tipo:'total',grupos:[{alvo:'8-12',cargas:[c],feitas:[8,8]}]}));
   [['2026-06-01',86],['2026-09-01',82.4],['2026-12-01',80]].forEach(([data,peso])=>L.salvarAvaliacao(e,{data,peso,cintura:peso+8}));
   localStorage.setItem('meu-treino-dados',JSON.stringify(e))`);
  await recarrega(600);
@@ -31,12 +31,26 @@ try{
  await naVez('menu-exercicio');await foto('t2-menu');await naVez('descer');ok('mover mantém o menu aberto',(await dados()).treinos[0].exercicios[1].nome==='Supino reto'&&await js(`return document.querySelector('[data-acao=descer]').disabled`));
  await naVez('subir');await naVez('editar-exercicio');await envia('#form-ex',{nome:' '});ok('erro aparece na janela',await js(`return document.querySelector('#modal .erro').innerText.includes('nome')`));await foto('t2-erro');
  await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);ok('Esc fecha a janela',await js(`return document.querySelector('#modal').hidden`));
- await naVez('carga');await envia('#form-carga',{carga:'23 kg'});ok('carga muda pela ficha',(await dados()).treinos[0].exercicios[0].carga==='23 kg'&&(await texto()).includes('23 kg'));
+ // Cadastro: técnicas, tipo de carga, exemplos por cima e erro por grupo
+ const linhas=l=>js(`const q=[...document.querySelectorAll('.linha-serie')];${JSON.stringify(l)}.forEach((v,i)=>Object.entries(v).forEach(([k,x])=>{q[i].querySelector('[data-campo='+k+']').value=x}))`);
+ const opcao=async(i,t)=>{await js(`document.querySelectorAll('[data-op=opcoes]')[${i}].click()`);await dorme(50);await js(`document.querySelector('#aviso [data-id=${t}]').click()`);await dorme(50)};
+ const salva=()=>js(`document.querySelector('#form-ex').requestSubmit()`),erro=()=>js(`return document.querySelector('#modal .erro').innerText`);
+ await naVez('novo-exercicio');await js(`document.querySelector('#form-ex').elements.nome.value='Puxada'`);await linhas([{series:'3',reps:'12',carga:'60'}]);
+ await clic('[data-op=nova]');await opcao(1,'cluster');await linhas([{},{series:'2',reps:'4+4+4',carga:'x'}]);await foto('t5-cadastro');await salva();ok('erro diz qual grupo',(await erro()).includes('Grupo 2: Carga inválida'));
+ await clic('[data-op=ajuda]');ok('exemplos abrem por cima',(await aviso()).includes('Drop-set'));await foto('t5-exemplos');await naVez('aviso-nao');ok('sem perder o que foi digitado',await js(`return document.querySelectorAll('.linha-serie [data-campo=reps]')[1].value==='4+4+4'`));
+ await tela(320,568);await dorme(100);ok('cadastro cabe na tela pequena',await js(`const f=document.querySelector('.folha');return f.scrollWidth<=f.clientWidth`));await foto('t5-cadastro-320');await tela(393);
+ await linhas([{},{carga:'72,5'}]);await salva();let px=(await dados()).treinos[0].exercicios[2];ok('cadastra em grupos',px.grupos.length===2&&px.grupos[1].tecnica==='cluster'&&px.grupos[1].cargas[0]===72.5&&(await texto()).includes('2 × 4+4+4 cluster, 10s'));
+ await naVez('novo-exercicio');await js(`const f=document.querySelector('#form-ex');f.elements.nome.value='Cross';f.querySelector('[value=halter]').click()`);await opcao(0,'drop');await linhas([{series:'3',reps:'10+10',carga:'20+15'}]);await salva();ok('cadastra drop-set por halter',(await texto()).includes('20 + 15 kg')&&(await texto()).includes('Peso de cada halter'));
+ await js(`document.querySelectorAll('[data-acao=menu-exercicio]')[2].click()`);await naVez('juntar');ok('bi-set aparece junto',await js(`return document.querySelectorAll('.par .ex').length===2`));await foto('t5-ficha');
+ for(let i=0;i<2;i++){await js(`document.querySelectorAll('[data-acao=menu-exercicio]')[2].click()`);await clic('#modal [data-acao=editar-exercicio]');await naVez('excluir-exercicio');await naVez('aviso-sim');await dorme(80)}ok('excluir desfaz o bi-set',(await dados()).treinos[0].exercicios.length===2);
  // Modo treino
  await naVez('iniciar-treino');ok('abre o modo treino',(await texto()).includes('0 de 2')&&(await texto()).includes('Faltam 2 exercícios'));
  ok('HTML do nome aparece como texto',(await texto()).toLowerCase().includes('<b>x</b>'));
  ok('não conclui com exercício por fazer',await js(`return document.querySelector('[data-acao=concluir-treino]').disabled`));
- await js(`const i=document.querySelector('[data-carga]');i.value='24 kg';i.dispatchEvent(new Event('change',{bubbles:true}))`);
+ const cargaHoje=v=>js(`const i=document.querySelector('[data-carga]');i.value='${v}';i.dispatchEvent(new Event('change',{bubbles:true}))`);
+ await cargaHoje('abc');ok('carga inválida avisa e volta',(await aviso()).includes('Não entendi a carga')&&await js(`return document.querySelector('[data-carga]').value==='22'`));await naVez('aviso-nao');
+ await cargaHoje('24');ok('mudança de hoje fica marcada',await js(`return !!document.querySelector('.carga-hoje.mudou')`));
+ await clic('[data-acao=mudar-serie][data-serie="1"]');await clic('[data-passo="1"]');await foto('t5-serie');await js(`document.querySelector('#form-serie').requestSubmit()`);ok('muda a repetição de uma série',await js(`return document.querySelector('.serie.mudou').textContent==='9'`));await foto('t5-treinando');
  await naVez('concluir-exercicio');ok('um toque conclui o exercício, sem abrir descanso',(await texto()).includes('1 de 2 exercícios concluídos')&&!await visivel());
  await naVez('refazer-exercicio');ok('desfazer volta',(await texto()).includes('0 de 2'));await naVez('concluir-exercicio');
  await js(`const s=document.querySelector('#tempo-descanso');s.value='90';s.dispatchEvent(new Event('change',{bubbles:true}))`);
@@ -56,12 +70,12 @@ try{
  await js(`document.querySelector('.feito [data-acao=refazer-exercicio]').click()`);await naVez('pular-exercicio');ok('só pulados não valem treino',(await texto()).includes('Conclua pelo menos 1')&&await js(`return document.querySelector('[data-acao=concluir-treino]').disabled`));
  await naVez('refazer-exercicio');ok('"Fazer agora" desfaz o pulo',(await texto()).includes('1 pulado, 1 por fazer'));await naVez('concluir-exercicio');
  const hoje=await js(`return (await import('./js/logica.js')).dataISO(new Date())`);
- await naVez('concluir-treino');await dorme(200);await foto('t2-concluido');ok('avisa que concluiu',(await aviso()).includes('Treino A concluído!')&&(await aviso()).includes('Nesta semana: 1 de 3'));await naVez('aviso-nao');
+ await naVez('concluir-treino');await dorme(200);await foto('t2-concluido');const jan=await js(`return document.querySelector('#modal').innerText`);ok('avisa que concluiu e pergunta da ficha',jan.includes('Treino A concluído!')&&jan.includes('Nesta semana: 1 de 3')&&jan.includes('de 22 kg para 24 kg'));ok('ficha ainda não mudou',(await dados()).treinos[0].exercicios[0].grupos[0].cargas[0]===22);await js(`document.querySelector('#form-atualizar').requestSubmit()`);ok('atualizar muda a ficha',(await dados()).treinos[0].exercicios[0].grupos[0].cargas[0]===24);
  const d=await dados();
- ok('marca o dia no calendário',d.registros[hoje]==='A');ok('guarda a carga usada e o pulado',d.treinos[0].exercicios[0].historico.at(-1).carga==='24 kg'&&d.treinos[0].exercicios[1].historico.at(-1).pulado===true);
+ ok('marca o dia no calendário',d.registros[hoje]==='A');ok('guarda a carga usada e o pulado',d.treinos[0].exercicios[0].historico.at(-1).grupos[0].cargas[0]===24&&d.treinos[0].exercicios[0].historico.at(-1).grupos[0].feitas.join()==='8,9'&&d.treinos[0].exercicios[1].historico.at(-1).pulado===true);
  ok('limpa o andamento',await js(`return localStorage.getItem('meu-treino-andamento')===null`));
- await naVez('carga');ok('histórico com gráfico',await js(`return document.querySelectorAll('#modal [data-ponto]').length===3`));await foto('t2-cargas');await naVez('fechar-modal');
- await js(`document.querySelectorAll('[data-acao=carga]')[1].click()`);ok('histórico mostra "pulado"',await js(`return document.querySelector('.historico').innerText.includes('pulado')`));await naVez('fechar-modal');
+ await naVez('evolucao');ok('evolução com frase e gráfico',await js(`return document.querySelectorAll('#modal [data-ponto]').length===3&&document.querySelector('#modal').innerText.includes('Evoluiu nas séries de 8 a 12')`));await foto('t2-cargas');await naVez('fechar-modal');
+ await js(`document.querySelectorAll('[data-acao=evolucao]')[1].click()`);ok('histórico mostra "pulado"',await js(`return document.querySelector('.historico').innerText.includes('pulado')`));await naVez('fechar-modal');
  // Outro treino no mesmo dia pergunta antes de trocar
  await js(`const d=JSON.parse(localStorage.getItem('meu-treino-dados'));d.registros['${hoje}']='B';localStorage.setItem('meu-treino-dados',JSON.stringify(d))`);await recarrega(300);
  await naVez('iniciar-treino');await naVez('concluir-exercicio');await naVez('concluir-exercicio');await naVez('concluir-treino');await dorme(100);ok('dia já marcado: pergunta',(await aviso()).includes('Trocar para o treino A?'));
@@ -72,9 +86,15 @@ try{
  await js(`document.querySelector('[data-ponto]').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);ok('tocar no ponto mostra o valor',(await texto()).includes('01/06/2026: 86 kg'));
  await js(`const s=document.querySelector('#medida');s.value='cintura';s.dispatchEvent(new Event('change',{bubbles:true}))`);ok('troca a medida',(await texto()).includes('88 cm'));
  await aba('calendario');ok('calendário mostra os treinos extras',await js(`return document.querySelectorAll('.barras p').length===5`));await tela(320,568);await dorme(150);ok('calendário cabe na tela pequena',await cabe());await foto('t2-calendario-320');await aba('avaliacoes');ok('avaliações cabem na tela pequena',await cabe());await foto('t2-avaliacoes-320');await clic('.avaliacao');ok('avaliação cabe na tela pequena',await cabe());await clic('[data-acao=editar-avaliacao]');ok('formulário cabe na tela pequena',await js(`const f=document.querySelector('.folha');return f.scrollWidth<=f.clientWidth`));await foto('t2-form-320');await clic('[data-acao=fechar-modal]');await aba('dados');ok('conta cabe na tela pequena',await cabe());await foto('t2-conta-320');await tela(393);
+ // Ajuda na Conta
+ await naVez('ajuda');ok('ajuda abre',(await texto()).includes('Cadastrar o treino'));await js(`document.querySelectorAll('.topico')[4].open=true`);await dorme(80);await foto('t5-ajuda');await tela(320,568);await js(`document.querySelectorAll('.topico').forEach(t=>t.open=true)`);await dorme(100);ok('ajuda cabe na tela pequena',await cabe());await tela(393);await naVez('fechar-ajuda');ok('volta para a Conta',(await texto()).includes('Backup em arquivo'));
+ // Cadastro antigo: converte e pede conferência
+ await js(`const d=JSON.parse(localStorage.getItem('meu-treino-dados'));d.versao=3;d.treinos[1].exercicios=[{id:'v1',nome:'Rosca',series:'4',repeticoes:'12',carga:'14/14',obs:'',historico:[]},{id:'v2',nome:'Supino + Crucifixo',series:'3',repeticoes:'10',carga:'18-18/14-14',obs:'',historico:[]}];localStorage.setItem('meu-treino-dados',JSON.stringify(d))`);await recarrega(500);
+ await aba('treinos');await clic('[data-acao=escolher-treino][data-id=B]');ok('cadastro antigo pede conferência',(await texto()).includes('3 exercícios do cadastro antigo precisam de conferência'));await foto('t5-conferir');
+ await clic('.conferir');ok('mostra como estava',await js(`return document.querySelector('.conversao').innerText.includes('14/14')`));await foto('t5-conversao');await clic('[value=halter]');await salva();ok('conferido sai do aviso',(await texto()).includes('2 exercícios do cadastro antigo')&&(await dados()).treinos[1].exercicios[0].tipo==='halter');
  // Aparelho sem os recursos opcionais
  await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`Object.defineProperty(navigator,'vibrate',{configurable:true,value:undefined});Object.defineProperty(navigator,'wakeLock',{configurable:true,value:undefined});window.AudioContext=undefined;window.webkitAudioContext=undefined;`});
- await aba('treinos');await recarrega(600);await clic('[data-acao=iniciar-treino]');await clic('[data-acao=descansar]');
+ await aba('treinos');await recarrega(600);await clic('[data-acao=escolher-treino][data-id=A]');await clic('[data-acao=iniciar-treino]');await clic('[data-acao=descansar]');
  ok('funciona sem vibração, som e trava de tela',await visivel());await clic('[data-acao=parar-descanso]');ok('parar esconde o descanso',!await visivel());
  // Compartilhar o backup quando o toque "venceu"
  await aba('dados');await js(`window.n=0;navigator.canShare=()=>true;navigator.share=async()=>{if(!window.n++)throw new DOMException('x','NotAllowedError')}`);

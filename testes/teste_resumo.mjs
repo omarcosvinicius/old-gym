@@ -83,7 +83,7 @@ test('virada de ano: janeiro compara com dezembro, e a semana atravessa', () => 
 test('detalhes que se revezam: carga que subiu, treino esquecido e exercício pulado', () => {
   const e = comDias({ 1: 'C', 7: 'A', 9: 'B', 11: 'A', 14: 'A', 16: 'B', 18: 'A', 21: 'A', 23: 'B', 25: 'A' });
   const s = L.adicionarExercicio(e, 'A', { nome: 'Supino' });
-  s.historico = [{ data: '2026-11-20', carga: '20 kg' }, { data: '2026-12-07', pulado: true }, { data: '2026-12-25', carga: '24 kg' }];
+  s.historico = [{ data: '2026-11-20', grupos: [{ alvo: '8', cargas: [20] }] }, { data: '2026-12-07', pulado: true }, { data: '2026-12-25', grupos: [{ alvo: '8', cargas: [24] }, { alvo: '5', cargas: [40] }] }];
   L.adicionarExercicio(e, 'C', { nome: 'Leg press' });
   const b = L.adicionarExercicio(e, 'B', { nome: 'Rosca' });
   b.historico = ['09', '16', '23'].map(d => ({ data: `2026-12-${d}`, pulado: true }));

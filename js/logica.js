@@ -1,11 +1,14 @@
 // Regras do app "Old Gym" (sem nada de tela).
 // Testadas em testes/teste_logica.mjs  ->  node --test testes/
 
+import * as S from './series.js';
+
 // Versão do app, mostrada na tela Conta. Mudar junto com o package.json.
-export const VERSAO_APP = '2.2.0';
+export const VERSAO_APP = '3.0.0';
 
 // Formato dos dados. Versão 2: treinos D a F, descanso e histórico de cargas. Versão 3: meta semanal e exercícios pulados.
-export const VERSAO = 3;
+// Versão 4: séries, repetições e cargas em campos próprios (ver series.js), bi-set e repetições feitas no histórico.
+export const VERSAO = 4;
 export const TREINOS_IDS = ['A', 'B', 'C', 'D', 'E', 'F']; // os possíveis
 export const TREINOS_FIXOS = ['A', 'B', 'C'];              // os que sempre existem
 export const DESCANSOS = [30, 45, 60, 90, 120, 180];       // segundos
@@ -153,11 +156,16 @@ export function normalizarEstado(obj) {
     if (!orig) continue;
     t.foco = String(orig.foco ?? '').trim();
     for (const ex of Array.isArray(orig.exercicios) ? orig.exercicios : []) {
-      try {
-        const id = idSeguro(ex?.id) ? ex.id : gerarId();
-        t.exercicios.push({ id, ...limparExercicio(ex), historico: limparHistorico(ex.historico) });
-      } catch { /* exercício sem nome: ignorado */ }
+      const id = idSeguro(ex?.id) ? ex.id : gerarId();
+      // O segundo exercício do bi-set convertido tem um ID previsível: todos os aparelhos chegam ao mesmo resultado.
+      const lista = ex && !Array.isArray(ex.grupos) ? S.converterAntigo(ex) : [ex];
+      lista.forEach((x, i) => {
+        try {
+          t.exercicios.push({ id: i ? `${id.slice(0, 63)}b` : id, ...limparExercicio(x), historico: limparHistorico(x.historico) });
+        } catch { /* exercício sem nome: ignorado */ }
+      });
     }
+    delete t.exercicios.at(-1)?.junto;
   }
   const registros = obj.registros && typeof obj.registros === 'object' ? obj.registros : {};
   for (const [data, t] of Object.entries(registros)) {
@@ -227,16 +235,23 @@ function texto(v) {
   return String(v ?? '').trim();
 }
 
+// Aceita também o cadastro antigo, em texto (series, repeticoes, carga).
 function limparExercicio(d = {}) {
-  const nome = texto(d.nome);
+  const nome = texto(d?.nome);
   if (!nome) throw new Error('Informe o nome do exercício.');
-  return {
+  if (!Array.isArray(d.grupos)) d = { ...S.converterAntigo({ ...d, nome: 'x', historico: [] })[0], obs: d.obs, junto: d.junto };
+  const tipo = Object.hasOwn(S.TIPOS_CARGA, d.tipo ?? '') ? d.tipo : 'total';
+  const grupos = S.limparGrupos(d.grupos, tipo);
+  const ex = {
     nome,
-    series: texto(d.series),
-    repeticoes: texto(d.repeticoes),
-    carga: texto(d.carga),
-    obs: texto(d.obs),
+    tipo, // como a carga é anotada
+    grupos: grupos.length ? grupos : S.limparGrupos([{ series: 1, tecnica: 'normal', reps: [], cargas: [null] }], tipo),
+    obs: texto(d.obs), // na tela: "Máquina e ajustes"
   };
+  if (d.junto === true) ex.junto = true; // bi-set com o próximo
+  if (d.conferir === true) ex.conferir = true; // convertido com dúvida: a pessoa confere
+  if (d.antigo) ex.antigo = { series: texto(d.antigo.series), repeticoes: texto(d.antigo.repeticoes), carga: texto(d.antigo.carga) };
+  return ex;
 }
 
 function indiceExercicio(treino, exId) {
@@ -252,21 +267,39 @@ export function adicionarExercicio(estado, treinoId, dados) {
   return ex;
 }
 
+// Quem edita já conferiu: tira o aviso da conversão. O histórico e o bi-set continuam.
 export function editarExercicio(estado, treinoId, exId, dados) {
   const t = acharTreino(estado, treinoId);
   const i = indiceExercicio(t, exId);
-  t.exercicios[i] = { id: exId, ...limparExercicio(dados), historico: t.exercicios[i].historico };
+  const { junto, antigo, historico } = t.exercicios[i];
+  t.exercicios[i] = { id: exId, ...limparExercicio({ ...dados, junto, antigo, conferir: false }), historico };
   return t.exercicios[i];
 }
 
-export function definirCarga(estado, treinoId, exId, carga) {
+// Mover ou excluir não pode ligar exercícios que não eram do mesmo bi-set.
+function mantendoPares(treino, mudar) {
+  const pares = treino.exercicios.flatMap((ex, i, l) => (ex.junto && l[i + 1] ? [[ex.id, l[i + 1].id]] : []));
+  mudar();
+  treino.exercicios.forEach((ex, i, l) => {
+    delete ex.junto;
+    if (pares.some(p => p.includes(ex.id) && l[i + 1] && p.includes(l[i + 1].id))) ex.junto = true;
+  });
+}
+
+// Liga ou desliga o bi-set com o exercício seguinte. Devolve false se for o último.
+export function alternarJunto(estado, treinoId, exId) {
   const t = acharTreino(estado, treinoId);
-  t.exercicios[indiceExercicio(t, exId)].carga = texto(carga);
+  const i = indiceExercicio(t, exId);
+  if (i === t.exercicios.length - 1) return false;
+  if (t.exercicios[i].junto) delete t.exercicios[i].junto;
+  else t.exercicios[i].junto = true;
+  return true;
 }
 
 export function removerExercicio(estado, treinoId, exId) {
   const t = acharTreino(estado, treinoId);
-  t.exercicios.splice(indiceExercicio(t, exId), 1);
+  const i = indiceExercicio(t, exId);
+  mantendoPares(t, () => t.exercicios.splice(i, 1));
 }
 
 // delta = -1 (sobe) ou +1 (desce). Devolve false se não dá para mover.
@@ -275,52 +308,54 @@ export function moverExercicio(estado, treinoId, exId, delta) {
   const i = indiceExercicio(t, exId);
   const j = i + delta;
   if (j < 0 || j >= t.exercicios.length) return false;
-  [t.exercicios[i], t.exercicios[j]] = [t.exercicios[j], t.exercicios[i]];
+  mantendoPares(t, () => { [t.exercicios[i], t.exercicios[j]] = [t.exercicios[j], t.exercicios[i]]; });
   return true;
 }
 
-export function descricaoSeries(ex) {
-  const partes = [];
-  if (ex.series && ex.repeticoes) partes.push(`${ex.series} × ${ex.repeticoes}`);
-  else if (ex.series) partes.push(`${ex.series} séries`);
-  else if (ex.repeticoes) partes.push(`${ex.repeticoes} repetições`);
-  if (ex.carga) partes.push(`Carga: ${ex.carga}`);
-  return partes.join(' · ');
+// Exercícios em sequência: [[ex], [ex, ex], ...]. Mais de um = bi-set, tri-set...
+export function emBlocos(exercicios) {
+  const blocos = [];
+  exercicios.forEach((ex, i) => {
+    if (i && exercicios[i - 1].junto) blocos.at(-1).push(ex);
+    else blocos.push([ex]);
+  });
+  return blocos;
 }
 
+// "1 × 15, 2 × 10"
+export const descricaoSeries = ex => ex.grupos.map(S.textoGrupo).join(', ');
+
 // ---------- Histórico de cargas ----------
-// Um registro por dia, do mais antigo para o mais novo: { data, carga } ou { data, pulado: true }
+// Um registro por dia, do mais antigo para o mais novo:
+//   { data, tipo, grupos: [{ alvo, cargas, feitas }] }, { data, pulado: true }
+//   ou { data, carga } quando o texto antigo não deu para converter.
 function limparHistorico(lista) {
   const porDia = new Map();
   for (const h of Array.isArray(lista) ? lista : []) {
-    const carga = texto(h?.carga);
     if (!dataValida(h?.data)) continue;
-    if (h.pulado === true) porDia.set(h.data, { data: h.data, pulado: true });
-    else if (carga) porDia.set(h.data, { data: h.data, carga });
+    const novo = h.pulado === true ? { data: h.data, pulado: true }
+      : S.limparRegistro(h) ?? (texto(h.carga) ? { data: h.data, carga: texto(h.carga) } : null);
+    if (novo) porDia.set(h.data, novo);
   }
   return [...porDia.values()].sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_HISTORICO);
 }
 
-export function registrarCarga(ex, data) {
+// valores: o que foi feito em cada grupo; sem isso, vale o planejado.
+export function registrarFeito(ex, data, valores = S.planejado(ex)) {
   const semPulo = ex.historico.filter(h => !(h.pulado && h.data === data)); // refez no mesmo dia
-  ex.historico = limparHistorico([...semPulo, { data, carga: ex.carga }]);
+  const grupos = S.alvos(ex.grupos).map((alvo, i) => ({ alvo, ...valores[i] }));
+  ex.historico = limparHistorico([...semPulo, { data, tipo: ex.tipo, grupos }]);
 }
 
 export function registrarPulo(ex, data) {
   ex.historico = limparHistorico([...ex.historico, { data, pulado: true }]);
 }
 
-// "22,5 kg cada lado" -> 22.5; "2 x 10 kg" -> 10; "elástico" -> null
-export function numeroDaCarga(carga) {
-  const t = texto(carga);
-  const m = t.match(/(\d+(?:[.,]\d+)?)\s*kg/i) ?? t.match(/(\d+(?:[.,]\d+)?)/);
-  return m ? parseNumero(m[1]) : null;
-}
-
 // ---------- Modo treino ----------
-// Andamento: { treino, data, situacao: { idDoExercicio: 'feito' ou 'pulado' }, fim: fim do descanso (ms) ou null }
+// Andamento: { treino, data, situacao: { idDoExercicio: 'feito' ou 'pulado' },
+//   hoje: { idDoExercicio: ajuste só deste dia, ver planejado() em series.js }, fim: fim do descanso (ms) ou null }
 export function iniciarAndamento(treino, data) {
-  return { treino, data, situacao: {}, fim: null };
+  return { treino, data, situacao: {}, hoje: {}, fim: null };
 }
 
 export function normalizarAndamento(obj, estado) {
@@ -332,15 +367,25 @@ export function normalizarAndamento(obj, estado) {
     if (s === 'feito' || s === 'pulado') a.situacao[ex.id] = s;
     // Treino começado na versão antiga, que contava as séries: só vale o exercício completo.
     else if (obj.feitos?.[ex.id] >= totalSeries(ex)) a.situacao[ex.id] = 'feito';
+    const hoje = S.limparHoje(obj.hoje?.[ex.id], ex);
+    if (hoje) a.hoje[ex.id] = hoje;
   }
   if (Number.isFinite(obj.fim)) a.fim = obj.fim;
   return a;
 }
 
-// Sem número de séries, o exercício vale como uma.
-export function totalSeries(ex) {
-  const n = parseInt(ex.series, 10);
-  return n >= 1 ? Math.min(n, 20) : 1;
+export const totalSeries = ex => ex.grupos.reduce((n, g) => n + g.series, 0);
+
+// O que vale hoje para o exercício: o ajuste do dia ou, sem ele, o planejado.
+export const valoresDeHoje = (andamento, ex) => S.limparHoje(andamento.hoje?.[ex.id], ex) ?? S.planejado(ex);
+
+// Muda só o dia de hoje; a ficha fica como está. mudanca: { cargas } ou { serie, feita }
+export function ajustarHoje(andamento, ex, grupo, { cargas, serie, feita }) {
+  const v = valoresDeHoje(andamento, ex);
+  if (!v[grupo]) return;
+  if (cargas) v[grupo].cargas = cargas;
+  if (feita !== undefined) v[grupo].feitas[serie] = feita;
+  andamento.hoje = { ...andamento.hoje, [ex.id]: v };
 }
 
 // situacao: 'feito', 'pulado' ou null (volta a ficar por fazer)
@@ -357,13 +402,38 @@ export function progresso(estado, andamento) {
   return { total: exercicios.length, feitos, pulados, faltam: exercicios.length - feitos - pulados };
 }
 
-// Marca o dia no calendário e guarda, em cada exercício, a carga usada ou que ele foi pulado.
+// Marca o dia no calendário e guarda, em cada exercício, o que foi feito ou que ele foi pulado.
+// Devolve o que passou do planejado, para perguntar se a ficha muda: [{ exId, nome, grupo, alvo, de, para }]
 export function concluirAndamento(estado, andamento) {
+  const acima = [];
   marcarDia(estado, andamento.data, andamento.treino);
   for (const ex of acharTreino(estado, andamento.treino).exercicios) {
     const s = andamento.situacao[ex.id];
-    if (s === 'feito') registrarCarga(ex, andamento.data);
     if (s === 'pulado') registrarPulo(ex, andamento.data);
+    if (s !== 'feito') continue;
+    const valores = valoresDeHoje(andamento, ex);
+    registrarFeito(ex, andamento.data, valores);
+    const nomes = S.alvos(ex.grupos);
+    ex.grupos.forEach((g, i) => {
+      const { cargas, feitas } = valores[i];
+      const base = { exId: ex.id, nome: ex.nome, grupo: i, alvo: nomes[i] };
+      if (cargas.some((c, k) => c > (g.cargas[k] ?? 0)) && cargas.every((c, k) => (c ?? 0) >= (g.cargas[k] ?? 0))) {
+        acima.push({ ...base, de: { cargas: g.cargas }, para: { cargas } });
+      }
+      const menor = Math.min(...feitas.filter(f => typeof f === 'number'));
+      if (g.tecnica === 'tempo' && feitas.length && menor > g.segundos) acima.push({ ...base, de: { segundos: g.segundos }, para: { segundos: menor } });
+    });
+  }
+  return acima;
+}
+
+// Grava na ficha as mudanças aceitas. Ignora o que não existe mais (os dados podem ter vindo da nuvem no meio).
+export function atualizarFicha(estado, treinoId, mudancas) {
+  const t = estado.treinos.find(x => x.id === treinoId);
+  for (const { exId, grupo, alvo, para } of mudancas) {
+    const ex = t?.exercicios.find(x => x.id === exId);
+    if (!ex || S.alvos(ex.grupos)[grupo] !== alvo) continue;
+    Object.assign(ex.grupos[grupo], structuredClone(para));
   }
 }
 

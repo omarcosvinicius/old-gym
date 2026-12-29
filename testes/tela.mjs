@@ -2,7 +2,7 @@
 // Grava as imagens das telas em previa/ (fora do Git).
 import {abrirApp} from './navegador.mjs';
 const {inicio,srv,dorme,erros,cmd,recarrega,js,foto,ok,clic,aba,texto,fechar}=await abrirApp(5390,{logado:false});
-const add=async nome=>{await aba('treinos');await clic('[data-acao=novo-exercicio]');await js(`const f=document.querySelector('#form-ex');f.nome.value=${JSON.stringify(nome)};f.requestSubmit()`)};
+const add=async nome=>{await aba('treinos');await clic('[data-acao=novo-exercicio]');await js(`const f=document.querySelector('#form-ex');f.elements.nome.value=${JSON.stringify(nome)};f.querySelector('[data-campo=series]').value='3';f.requestSubmit()`)};
 const espera=async(f,ms=9000)=>{for(const t=Date.now();Date.now()-t<ms;await dorme(80))if(await f())return true;return false};
 const modal=()=>js(`const m=document.querySelector('#modal');return m.hidden?'':m.innerText`);
 const envia=o=>js(`const f=document.querySelector('#form-conta');for(const [k,v] of Object.entries(${JSON.stringify(o)}))f.elements[k].value=v;f.requestSubmit()`);
@@ -12,7 +12,7 @@ const bruto=()=>JSON.stringify([srv.tabela,srv.pedidos,srv.contas]);
 const E='eu@teste.invalid',P='cavalo bateria grampo',P2='janela azul no telhado';
 const salvo=()=>espera(async()=>(await texto()).includes('Tudo salvo'));
 try{
- ok('primeira tela é a de entrar',inicio.includes('Entrar')&&inicio.includes('Primeiro acesso')&&!inicio.includes('sem conta')&&!inicio.includes('Dados neste aparelho')&&inicio.includes('versão 2.2.0'));
+ ok('primeira tela é a de entrar',inicio.includes('Entrar')&&inicio.includes('Primeiro acesso')&&!inicio.includes('sem conta')&&!inicio.includes('Dados neste aparelho')&&inicio.includes('versão 3.0.0'));
  await cmd('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:1.5,mobile:true});
  await dorme(500);await js(`const L=await import('./js/logica.js');const e=L.estadoInicial();
   L.definirFoco(e,'A','Peito, ombro e tríceps');for(const x of [['Supino reto','4','8-12','22 kg cada lado','Descer devagar, banco na posição 3'],['Desenvolvimento com halteres','3','10','16 kg',''],['Tríceps corda','4','12','','']])L.adicionarExercicio(e,'A',{nome:x[0],series:x[1],repeticoes:x[2],carga:x[3],obs:x[4]});

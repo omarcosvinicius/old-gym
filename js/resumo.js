@@ -1,6 +1,7 @@
 // Resumos em texto: rendimento do mês (calendário) e resultado da avaliação física.
 // Tudo é calculado no aparelho. Os textos podem trazer nomes digitados: passar por esc() antes do HTML.
 import * as L from './logica.js';
+import { TIPOS_CARGA, evolucao } from './series.js';
 import { escolherFrase } from './frases.js';
 
 const DIAS_ESQUECIDO = 10; // treino que não aparece há tantos dias
@@ -45,21 +46,22 @@ function treinoEsquecido(estado, datas, hoje) {
   return pior && `Faz ${pior.dias} dias que você não faz o treino ${pior.id}.`;
 }
 
+// A maior subida do mês, sempre comparando o mesmo grupo de séries (8 com 8), anotado do mesmo jeito.
 function cargaQueSubiu(estado, prefixo) {
   let melhor = null;
   for (const ex of estado.treinos.flatMap(t => t.exercicios)) {
-    const cargas = ex.historico.map(h => ({ ...h, kg: L.numeroDaCarga(h.carga) })).filter(h => h.kg > 0);
-    const noMes = cargas.filter(h => h.data.startsWith(prefixo));
-    if (!noMes.length) continue;
-    const antes = cargas.filter(h => h.data < prefixo).at(-1) ?? noMes[0];
-    const depois = noMes.at(-1);
-    const ganho = depois.kg / antes.kg;
-    if (ganho > (melhor?.ganho ?? 1)) melhor = { ganho, ex, antes, depois };
+    for (const { dias } of evolucao(ex)) {
+      const cargas = dias.filter(d => d.cargas[0] > 0 && (!d.tipo || d.tipo === ex.tipo)).reverse();
+      const noMes = cargas.filter(d => d.data.startsWith(prefixo));
+      if (!noMes.length) continue;
+      const antes = (cargas.filter(d => d.data < prefixo).at(-1) ?? noMes[0]).cargas[0];
+      const depois = noMes.at(-1).cargas[0];
+      if (depois / antes > (melhor?.ganho ?? 1)) melhor = { ganho: depois / antes, ex, antes, depois };
+    }
   }
   if (!melhor) return null;
   const { ex, antes, depois } = melhor;
-  const kg = [antes, depois].every(h => /kg/i.test(h.carga)) ? ' kg' : '';
-  return `${ex.nome}: a carga subiu de ${num(antes.kg)} para ${num(depois.kg)}${kg}.`;
+  return `${ex.nome}: a carga subiu de ${num(antes)} para ${num(depois)} kg${TIPOS_CARGA[ex.tipo].sufixo}.`;
 }
 
 function exercicioPulado(estado, hoje) {
