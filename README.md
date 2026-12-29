@@ -5,7 +5,7 @@
 <p align="center">Seu caderno de treino no celular: fichas, cargas, calendário e avaliação física.<br>
 Funciona sem internet, sem anúncios e com os dados criptografados.</p>
 
-<p align="center"><strong>Versão 3.0.0</strong> · Android, iPhone e computador<br>
+<p align="center"><strong>Versão 3.1.0</strong> · Android, iPhone e computador<br>
 <a href="https://omarcosvinicius.github.io/old-gym/"><strong>Abrir o app</strong></a></p>
 
 ## Telas
@@ -28,6 +28,7 @@ As imagens usam dados inventados.
 - **Fichas de treino:** até 6 treinos (A a F), com séries iguais ou em grupos, carga total, por lado ou por halter, drop-set, cluster, isometria, tempo e bi-set.
 - **Modo treino:** um toque conclui o exercício. Dá para pular, mudar repetições e carga só naquele dia e contar o descanso, com a tela sempre ligada.
 - **Evolução:** compara cada grupo de séries com o treino anterior, em carga e repetições, com gráfico por exercício.
+- **Tela de bloqueio (opcional):** notificação com o exercício atual e o próximo.
 - **Ajuda no app:** exemplos de como cadastrar cada tipo de treino.
 - **Calendário com resumo:** mostra os treinos do mês, a sua meta semanal e uma mensagem sobre o seu rendimento.
 - **Avaliação física:** calcula o % de gordura (protocolo de Faulkner), compara com a avaliação anterior e explica o que mudou.
@@ -56,6 +57,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 
 ## Versões
 
+- **3.1.0** (dezembro de 2026): exercício atual e próximo na tela de bloqueio, com botão para concluir. Opcional, na aba Conta.
 - **3.0.0** (dezembro de 2026): novo padrão de séries, repetições e cargas, com conversão das fichas antigas; evolução por grupo de séries, ajuste só do dia e página de ajuda. Atualize todos os aparelhos: a versão antiga não abre os dados novos.
 - **2.2.0** (dezembro de 2026): o app passa a se chamar **Old Gym** (antes, Old Academy), com letreiro e endereço novos. Contas, treinos e backups continuam os mesmos.
 - **2.1.0** (dezembro de 2026): o app passa a ser só para quem tem e-mail e senha cadastrados. Quem usava sem conta não perde nada: os treinos vão para a conta ao entrar.
@@ -76,6 +78,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 | `js/abertura.js` e `css/abertura.css` | tela de abertura (5 segundos, toque para pular) |
 | `js/logica.js` | regras e cálculos |
 | `js/series.js` | séries, repetições e cargas: leitura, conversão e comparação |
+| `js/bloqueio.js` | exercício atual e próximo na tela de bloqueio |
 | `js/ajuda.js` | textos da ajuda |
 | `js/resumo.js` | resumos do mês e da avaliação, calculados no aparelho |
 | `js/frases.js` | frases dos resumos (para trocar ou acrescentar) |

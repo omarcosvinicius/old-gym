@@ -12,7 +12,7 @@ const bruto=()=>JSON.stringify([srv.tabela,srv.pedidos,srv.contas]);
 const E='eu@teste.invalid',P='cavalo bateria grampo',P2='janela azul no telhado';
 const salvo=()=>espera(async()=>(await texto()).includes('Tudo salvo'));
 try{
- ok('primeira tela é a de entrar',inicio.includes('Entrar')&&inicio.includes('Primeiro acesso')&&!inicio.includes('sem conta')&&!inicio.includes('Dados neste aparelho')&&inicio.includes('versão 3.0.0'));
+ ok('primeira tela é a de entrar',inicio.includes('Entrar')&&inicio.includes('Primeiro acesso')&&!inicio.includes('sem conta')&&!inicio.includes('Dados neste aparelho')&&inicio.includes('versão 3.1.0'));
  await cmd('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:1.5,mobile:true});
  await dorme(500);await js(`const L=await import('./js/logica.js');const e=L.estadoInicial();
   L.definirFoco(e,'A','Peito, ombro e tríceps');for(const x of [['Supino reto','4','8-12','22 kg cada lado','Descer devagar, banco na posição 3'],['Desenvolvimento com halteres','3','10','16 kg',''],['Tríceps corda','4','12','','']])L.adicionarExercicio(e,'A',{nome:x[0],series:x[1],repeticoes:x[2],carga:x[3],obs:x[4]});

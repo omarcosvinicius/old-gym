@@ -1,15 +1,16 @@
 {
   "name": "old-gym",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "author": "Marcos Vinícius Baeta de Mello",
   "license": "UNLICENSED",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test testes/teste_logica.mjs testes/teste_series.mjs testes/teste_resumo.mjs testes/teste_nuvem.mjs testes/teste_conta.mjs testes/teste_celular.mjs",
+    "test": "node --test testes/teste_logica.mjs testes/teste_series.mjs testes/teste_resumo.mjs testes/teste_nuvem.mjs testes/teste_conta.mjs testes/teste_celular.mjs testes/teste_bloqueio.mjs",
     "celular": "node testes/celular.mjs",
     "test:tela": "node testes/tela.mjs",
     "test:tela-treino": "node testes/tela_treino.mjs",
-    "test:tela-abertura": "node testes/tela_abertura.mjs"
+    "test:tela-abertura": "node testes/tela_abertura.mjs",
+    "test:tela-bloqueio": "node testes/tela_bloqueio.mjs"
   }
 }

@@ -8,6 +8,7 @@ import { SENHA_MINIMA, criarCofre, criarConta } from './conta.js';
 import * as C from './cripto.js';
 import { graficoLinha } from './grafico.js';
 import { criarDescanso, manterTelaLigada, prepararSom } from './descanso.js';
+import { criarBloqueio } from './bloqueio.js';
 import { SUPABASE_URL, SUPABASE_CHAVE } from './config.js';
 
 const CHAVE = 'meu-treino-dados';
@@ -354,6 +355,7 @@ function render() {
   else html = ui.ajuda ? telaAjuda() : telaDados();
   $('#conteudo').innerHTML = html;
   desenharDescanso();
+  bloqueio.atualizar();
 }
 
 function trocarAba(aba) {
@@ -513,6 +515,7 @@ const exercicioDeHoje = id => (andamento ? acharExercicio(andamento.treino, id) 
 function mudarHoje(ex, grupo, mudanca) {
   L.ajustarHoje(andamento, ex, grupo, mudanca);
   guardarAndamento(andamento);
+  bloqueio.atualizar();
 }
 
 // Repetições (ou tempo) de uma série, só no treino de hoje.
@@ -660,6 +663,21 @@ function mudarSituacao(id, nova) {
   L.definirSituacao(andamento, id, nova);
   guardarAndamento(andamento);
   render();
+}
+
+// Exercício atual e próximo na tela de bloqueio; o "Concluir" de lá chega aqui.
+const bloqueio = criarBloqueio({
+  atual: () => ({ estado, andamento }),
+  marcar(ids) {
+    for (const id of ids) if (exercicioDeHoje(id) && !andamento.situacao[id]) L.definirSituacao(andamento, id, 'feito');
+    guardarAndamento(andamento);
+    render();
+  },
+});
+
+async function ligarBloqueio() {
+  if (await bloqueio.ligar()) render();
+  else avisar('O celular não deixou', 'Libere as notificações do Old Gym nas configurações do celular e tente de novo.');
 }
 
 async function concluirTreino() {
@@ -1134,6 +1152,12 @@ function telaDados() {
         <label class="botao vazado">Importar<input type="file" id="importar" accept="application/json,.json" hidden></label>
       </div>
     </section>
+    ${bloqueio.existe ? `<section class="secao">
+      <h2>Treino na tela de bloqueio</h2>
+      <p>Durante o treino, uma notificação mostra o exercício atual e o próximo. ${bloqueio.ligado() ? 'Está <strong>ligada</strong> neste aparelho.' : 'Dá para concluir o exercício sem abrir o app.'}</p>
+      <p class="suave">Quem olhar o celular bloqueado também vê.</p>
+      <button class="botao vazado" data-acao="${bloqueio.ligado() ? 'desligar-bloqueio">Desligar' : 'ligar-bloqueio">Ligar'}</button>
+    </section>` : ''}
     <section class="secao"><div class="botoes"><button class="botao vazado" data-acao="ajuda">Ajuda</button><button class="botao vazado" data-acao="instalar">Instalar</button></div></section>
     ${temDono ? '<section class="secao"><button class="botao perigo" data-acao="sair">Sair e apagar deste aparelho</button></section>' : ''}
     ${rodape}`;
@@ -1366,6 +1390,8 @@ document.addEventListener('click', async e => {
     case 'codigo-guardado':
       if (await confirmar('Guardou mesmo?', 'O código não será mostrado de novo.', 'Já guardei')) fecharModal();
       break;
+    case 'ligar-bloqueio': ligarBloqueio(); break;
+    case 'desligar-bloqueio': bloqueio.desligar(); render(); break;
     case 'sincronizar': sincronizar(); break;
     case 'sair': sairDaConta(); break;
     case 'conflito': {
