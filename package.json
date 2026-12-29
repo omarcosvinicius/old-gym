@@ -2,6 +2,7 @@
   "name": "old-gym",
   "version": "2.2.0",
   "author": "Marcos Vinícius Baeta de Mello",
+  "license": "UNLICENSED",
   "private": true,
   "type": "module",
   "scripts": {

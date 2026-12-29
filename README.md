@@ -94,6 +94,10 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 
 `npm run celular` abre o app em uma janela do tamanho de um celular (Chrome no Windows), com nuvem simulada e dados de exemplo. Alterou o código? Salve e aperte F5. Ao fechar a janela, os dados do teste são apagados.
 
+## Licença
+
+**Todos os direitos reservados.** O código está público só para consulta: não é permitido copiar, modificar, distribuir ou usar em outros projetos sem autorização do autor. Veja o arquivo [LICENSE](LICENSE).
+
 ## Desenvolvedor
 
 Criado e desenvolvido por **Marcos Vinícius Baeta de Mello**, criador do Old Gym.
