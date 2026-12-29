@@ -1,10 +1,11 @@
 // Imita o pedaço do Supabase que o app usa (login + tabela "estados").
 export function criarServidor() {
   const contas = { 'eu@teste.invalid': { id: 'u1', senha: 'certa' }, 'amigo@teste.invalid': { id: 'u2', senha: 'certa' } };
-  const srv = { contas, falharTroca: false, tabela: {}, fora: false, pedidos: [], tokens: {}, renovacoes: {}, seq: 0, antesDeResponder: null };
+  const srv = { contas, falharTroca: false, semExcluir: false, comSenha: new Set(), tabela: {}, fora: false, pedidos: [], tokens: {}, renovacoes: {}, seq: 0, antesDeResponder: null };
   const resp = (status, corpo) => new Response(corpo === undefined ? null : JSON.stringify(corpo), { status });
-  const abrir = (id, email) => {
+  const abrir = (id, email, senha = false) => {
     const n = ++srv.seq;
+    if (senha) srv.comSenha.add(`t${n}`);
     srv.tokens[`t${n}`] = id;
     srv.renovacoes[`r${n}`] = { id, email };
     return resp(200, { access_token: `t${n}`, refresh_token: `r${n}`, expires_in: 3600, user: { id, email } });
@@ -18,7 +19,7 @@ export function criarServidor() {
     if (u.pathname === '/auth/v1/token') {
       if (u.searchParams.get('grant_type') === 'password') {
         const c = contas[corpo.email];
-        return c && c.senha === corpo.password ? abrir(c.id, corpo.email) : resp(400, {});
+        return c && c.senha === corpo.password ? abrir(c.id, corpo.email, true) : resp(400, {});
       }
       const r = srv.renovacoes[corpo.refresh_token];
       delete srv.renovacoes[corpo.refresh_token];
@@ -31,6 +32,15 @@ export function criarServidor() {
       if (srv.falharTroca) return resp(422, {});
       Object.values(contas).find(c => c.id === id).senha = corpo.password;
       return resp(200, {});
+    }
+    // supabase/4-excluir-conta.sql
+    if (u.pathname === '/rest/v1/rpc/excluir_minha_conta' && op.method === 'POST' && !srv.semExcluir) {
+      if (!srv.comSenha.has(op.headers.Authorization.replace('Bearer ', ''))) return resp(403, {});
+      for (const [email, c] of Object.entries(contas)) if (c.id === id) delete contas[email];
+      for (const [k, dono] of Object.entries(srv.tokens)) if (dono === id) delete srv.tokens[k];
+      for (const [k, r] of Object.entries(srv.renovacoes)) if (r.id === id) delete srv.renovacoes[k];
+      delete srv.tabela[id];
+      return resp(204);
     }
     if (u.pathname !== '/rest/v1/estados') return resp(404, {});
     const linha = srv.tabela[id];

@@ -252,6 +252,11 @@ label.extra input { flex: none; width: 70px; margin: 0; padding: 10px 4px; text-
 .barras rect { fill: var(--cor); }
 .barras strong { width: 20px; text-align: right; }
 
+.dica { margin-top: 18px; padding: 4px 0 4px 14px; border-left: 3px solid var(--ouro); }
+.dica h2 { color: var(--ouro-claro); }
+.dica p { margin-top: 3px; color: #e3dccd; font-size: 15.5px; }
+.dica .suave { margin-top: 0; color: var(--suave); font-size: 14.5px; }
+
 /* Avaliações */
 .medidas { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 14px 0 12px; font-size: 14.5px; }
 .medidas strong { display: block; font-size: 30px; line-height: 1.15; color: var(--ouro-claro); white-space: nowrap; }

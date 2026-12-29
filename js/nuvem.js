@@ -160,6 +160,13 @@ export function criarCliente({ url, chave, armazem, buscar = (...a) => fetch(...
       const r = await pedirLogado('/auth/v1/user', { metodo: 'PUT', corpo: { password: nova, current_password: atual } });
       if (!r.ok) throw new ErroNuvem('outro', `A nuvem não aceitou a troca de senha (código ${r.status}).`);
     },
+
+    // Apaga o login e os dados no servidor (supabase/4-excluir-conta.sql). Só funciona logo depois de entrar com a senha.
+    async excluirConta() {
+      const r = await pedirLogado('/rest/v1/rpc/excluir_minha_conta', { metodo: 'POST', corpo: {} });
+      if (r.status === 404) throw new ErroNuvem('outro', 'A exclusão ainda não está disponível. Fale com quem criou a sua conta.');
+      if (!r.ok) throw new ErroNuvem('outro', `A nuvem não excluiu a conta (código ${r.status}). Nada foi apagado.`);
+    },
   };
 }
 

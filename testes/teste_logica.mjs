@@ -178,21 +178,22 @@ test('dados da versão 1 continuam abrindo', () => {
     versao: 1, treinos: [{ id: 'A', foco: 'Peito', exercicios: [{ id: 'x1', nome: 'Supino', series: '4', carga: '20 kg' }] }],
     registros: { '2026-12-01': 'A' }, avaliacoes: [],
   });
-  assert.equal(e.versao, 4);
+  assert.equal(e.versao, L.VERSAO);
+  assert.deepEqual(e.dicas, { ligadas: true, respostas: [] });
   assert.equal(e.meta, 3);
   assert.equal(e.descanso, 60);
   assert.deepEqual(e.treinos.map(t => t.id), ['A', 'B', 'C']);
   assert.deepEqual(e.treinos[0].exercicios[0].historico, []);
-  assert.throws(() => L.normalizarEstado({ ...e, versao: 5 }), /mais nova/);
+  assert.throws(() => L.normalizarEstado({ ...e, versao: L.VERSAO + 1 }), /mais nova/);
 });
 
-test('dados da versão 2 viram versão 4 sem perder nada', () => {
+test('dados da versão 2 viram a versão atual sem perder nada', () => {
   const v2 = {
     versao: 2, descanso: 90, registros: { '2026-12-01': 'D' }, avaliacoes: [{ id: 'a1', data: '2026-12-01', peso: 80, obs: '' }],
     treinos: ['A', 'B', 'C', 'D'].map(id => ({ id, foco: 'f' + id, exercicios: [{ id: 'x' + id, nome: 'Supino', series: '4', repeticoes: '10', carga: '20 kg', obs: '', historico: [{ data: '2026-12-01', carga: '18 kg' }] }] })),
   };
   const grupos = [{ series: 4, tecnica: 'normal', reps: [10], max: null, cargas: [20], segundos: null }];
-  assert.deepEqual(L.normalizarEstado(structuredClone(v2)), { ...v2, versao: 4, meta: 3,
+  assert.deepEqual(L.normalizarEstado(structuredClone(v2)), { ...v2, versao: L.VERSAO, meta: 3, dicas: { ligadas: true, respostas: [] },
     treinos: v2.treinos.map(t => ({ ...t, exercicios: [{ id: 'x' + t.id, nome: 'Supino', tipo: 'total', grupos, obs: '', antigo: { series: '4', repeticoes: '10', carga: '20 kg' },
       historico: [{ data: '2026-12-01', grupos: [{ alvo: '10', cargas: [18] }] }] }] })) });
 });

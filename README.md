@@ -5,7 +5,7 @@
 <p align="center">Seu caderno de treino no celular: fichas, cargas, calendário e avaliação física.<br>
 Funciona sem internet, sem anúncios e com os dados criptografados.</p>
 
-<p align="center"><strong>Versão 3.1.2</strong> · Android, iPhone e computador<br>
+<p align="center"><strong>Versão 3.2.0</strong> · Android, iPhone e computador<br>
 <a href="https://omarcosvinicius.github.io/old-gym/"><strong>Abrir o app</strong></a></p>
 
 ## Telas
@@ -28,6 +28,7 @@ As imagens usam dados inventados.
 - **Fichas de treino:** até 6 treinos (A a F), com séries iguais ou em grupos, carga total, por lado ou por halter, drop-set, cluster, isometria, tempo e bi-set.
 - **Modo treino:** um toque conclui o exercício. Dá para pular, mudar repetições e carga só naquele dia e contar o descanso, com a tela sempre ligada.
 - **Evolução:** compara cada grupo de séries com o treino anterior, em carga e repetições, com gráfico por exercício.
+- **Dicas de treino:** avisa quando dá para evoluir, segurar a carga ou variar, só com contas feitas no aparelho, sem IA. Dá para desligar.
 - **Tela de bloqueio (opcional):** notificação com o exercício atual e o próximo.
 - **Ajuda no app:** exemplos de como cadastrar cada tipo de treino.
 - **Calendário com resumo:** mostra os treinos do mês, a sua meta semanal e uma mensagem sobre o seu rendimento.
@@ -53,10 +54,12 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 - Cada pessoa só lê e altera a própria linha no banco (Row Level Security); quem não fez login não acessa nada.
 - A chave em `js/config.js` é a **publicável**, feita para ficar visível. A chave secreta e senhas nunca entram neste repositório.
 - Sem bibliotecas de terceiros, e a página só pode se comunicar com este site e com o Supabase.
+- Cada pessoa pode excluir a própria conta pelo app: digita a senha, e o servidor apaga o login e os dados na hora.
 - Não há cadastro aberto: as contas são criadas pelo dono do projeto.
 
 ## Versões
 
+- **3.2.0** (dezembro de 2026): dicas de treino calculadas no aparelho, que dá para desligar, e exclusão da própria conta.
 - **3.1.2** (dezembro de 2026): a avaliação mostra se o % de gordura foi calculado ou digitado, e a Ajuda explica o protocolo usado.
 - **3.1.1** (dezembro de 2026): a Ajuda explica como ver o exercício também no smartwatch.
 - **3.1.0** (dezembro de 2026): exercício atual e próximo na tela de bloqueio, com botão para concluir. Opcional, na aba Conta.
@@ -85,6 +88,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 | `js/resumo.js` | resumos do mês e da avaliação, calculados no aparelho |
 | `js/frases.js` | frases dos resumos (para trocar ou acrescentar) |
 | `js/descanso.js` | contagem do descanso, avisos e tela ligada |
+| `js/dicas.js` | dicas de treino, calculadas no aparelho |
 | `js/grafico.js` | gráfico de linha em SVG |
 | `js/nuvem.js` | login e sincronização |
 | `js/cripto.js` | criptografia de ponta a ponta |
@@ -94,6 +98,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 | `supabase/1-banco.sql` | cria a tabela e as regras de acesso |
 | `supabase/2-teste-seguranca.sql` | confere que uma pessoa não acessa os dados de outra |
 | `supabase/3-senha-esquecida.sql` | cria uma senha provisória sem apagar os dados |
+| `supabase/4-excluir-conta.sql` | deixa cada pessoa excluir a própria conta |
 | `docs/telas/` | imagens deste README |
 | `testes/` | testes: `npm test` (regras, nuvem e criptografia) e `npm run test:tela`, `npm run test:tela-treino` e `npm run test:tela-abertura` (telas no Chrome) |
 

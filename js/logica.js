@@ -4,11 +4,12 @@
 import * as S from './series.js';
 
 // Versão do app, mostrada na tela Conta. Mudar junto com o package.json.
-export const VERSAO_APP = '3.1.2';
+export const VERSAO_APP = '3.2.0';
 
 // Formato dos dados. Versão 2: treinos D a F, descanso e histórico de cargas. Versão 3: meta semanal e exercícios pulados.
 // Versão 4: séries, repetições e cargas em campos próprios (ver series.js), bi-set e repetições feitas no histórico.
-export const VERSAO = 4;
+// Versão 5: dicas de treino, com as respostas da pessoa.
+export const VERSAO = 5;
 export const TREINOS_IDS = ['A', 'B', 'C', 'D', 'E', 'F']; // os possíveis
 export const TREINOS_FIXOS = ['A', 'B', 'C'];              // os que sempre existem
 export const DESCANSOS = [30, 45, 60, 90, 120, 180];       // segundos
@@ -16,6 +17,8 @@ const DESCANSO_PADRAO = 60;
 export const METAS = [1, 2, 3, 4, 5, 6, 7];               // treinos por semana
 const META_PADRAO = 3;
 const MAX_HISTORICO = 100; // registros por exercício
+const TIPOS_DICA = ['abaixo', 'massa', 'subir', 'variar'];
+const MAX_RESPOSTAS = 60;
 export const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho',
   'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
@@ -135,6 +138,7 @@ export function estadoInicial() {
     avaliacoes: [],
     descanso: DESCANSO_PADRAO,
     meta: META_PADRAO, // treinos por semana
+    dicas: { ligadas: true, respostas: [] }, // ver dicas.js
   };
 }
 
@@ -151,6 +155,7 @@ export function normalizarEstado(obj) {
   novo.treinos = TREINOS_IDS.filter(id => TREINOS_FIXOS.includes(id) || obj.treinos.some(x => x?.id === id)).map(treinoVazio);
   definirDescanso(novo, obj.descanso);
   definirMeta(novo, obj.meta);
+  novo.dicas = limparDicas(obj.dicas);
   for (const t of novo.treinos) {
     const orig = obj.treinos.find(x => x && x.id === t.id);
     if (!orig) continue;
@@ -225,6 +230,15 @@ export function definirDescanso(estado, segundos) {
 export function definirMeta(estado, treinosPorSemana) {
   const n = Number(treinosPorSemana);
   estado.meta = METAS.includes(n) ? n : META_PADRAO;
+}
+
+// respostas: [{ tipo, ex: ID do exercício ou '', data, util }], da mais antiga para a mais nova.
+export function limparDicas(d) {
+  const respostas = (Array.isArray(d?.respostas) ? d.respostas : [])
+    .filter(r => TIPOS_DICA.includes(r?.tipo) && (r.ex === '' || idSeguro(r.ex)) && dataValida(r.data) && typeof r.util === 'boolean')
+    .map(({ tipo, ex, data, util }) => ({ tipo, ex, data, util }))
+    .sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_RESPOSTAS);
+  return { ligadas: d?.ligadas !== false, respostas };
 }
 
 export function definirFoco(estado, treinoId, foco) {

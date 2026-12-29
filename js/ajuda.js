@@ -37,6 +37,12 @@ const TREINO = [
     <p><b>Mais carga, menos repetições:</b> o app mostra a troca, sem dizer se foi melhor ou pior.</p>
     <p><b>Abaixo do último:</b> um dia ruim acontece. O próximo treino mostra para onde vai.</p>
     <p>Para ver, toque nas séries do exercício, na ficha.</p>`],
+  ['Dicas de treino', `<p>Na aba Treinos, o app pode mostrar uma dica por vez, calculada no seu aparelho pelo histórico:</p>
+    <p><b>Pronto para evoluir:</b> você cumpriu o planejado em 3 treinos seguidos com a mesma carga.</p>
+    <p><b>Segure antes de subir:</b> 2 treinos seguidos ficaram abaixo do planejado.</p>
+    <p><b>Hora de variar:</b> carga e repetições iguais há 6 semanas ou mais.</p>
+    <p><b>Cuide da massa magra:</b> ela caiu na avaliação e as cargas também.</p>
+    <p>A dica depende do que você anota: se fez menos repetições, mude o número antes de concluir. Ela nunca altera a ficha e não substitui o seu professor. Para desligar, vá em <b>Conta</b>.</p>`],
   ['O que é o botão Conferir', '<p>O exercício veio do cadastro antigo e algo não ficou claro, como "14/14", que pode ser cada lado ou cada halter. Abra, confira e salve.</p>'],
 ];
 
@@ -47,10 +53,15 @@ const AVALIACAO = [
     <p>Ao abrir uma avaliação, o app mostra se o percentual foi calculado ou digitado.</p>`],
 ];
 
+const CONTA = [
+  ['Excluir a conta', '<p>Em <b>Conta</b>, no fim da página, toque em <b>Excluir minha conta</b> e digite a senha. O seu acesso e todos os dados são apagados na hora, da nuvem e do aparelho, e não dá para desfazer. Se quiser guardar uma cópia, exporte um backup antes.</p><p>Para sair só deste aparelho, sem perder nada, use <b>Sair e apagar deste aparelho</b>.</p>'],
+];
+
 const lista = topicos => topicos.map(([titulo, html]) => `<details class="topico"><summary>${titulo}</summary><div>${html}</div></details>`).join('');
 
 export const ajudaCadastro = () => lista(CADASTRO);
 export const ajudaCompleta = () => `
   <h2 class="grupo">Cadastrar o treino</h2>${lista(CADASTRO)}
   <h2 class="grupo">Treinar e evoluir</h2>${lista(TREINO)}
-  <h2 class="grupo">Avaliação física</h2>${lista(AVALIACAO)}`;
+  <h2 class="grupo">Avaliação física</h2>${lista(AVALIACAO)}
+  <h2 class="grupo">Sua conta</h2>${lista(CONTA)}`;

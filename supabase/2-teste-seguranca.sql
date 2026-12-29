@@ -1,5 +1,5 @@
 -- Testa se uma pessoa consegue ver ou mexer nos dados de outra.
--- Rodar em Supabase > SQL Editor, depois do 1-banco.sql.
+-- Rodar em Supabase > SQL Editor, depois do 1-banco.sql e do 4-excluir-conta.sql.
 -- Cria duas pessoas de mentira e DESFAZ tudo no final: não deixa nada no banco.
 -- Resultado esperado: uma linha dizendo "TUDO CERTO". Qualquer falha aparece como erro.
 
@@ -75,7 +75,53 @@ begin
   end;
 end $$;
 
+do $$
+begin
+  begin
+    perform public.excluir_minha_conta();
+    raise exception 'FALHA: visitante sem login consegue chamar a exclusão de conta';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Excluir a conta: só a própria, e só logo depois de digitar a senha
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated"}';
+insert into public.estados (dados, chaves) values ('{"v":1,"iv":"x","c":"B"}', '{"senhas":[],"recuperacao":{}}');
+do $$
+declare
+  login text := '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated","amr":[{"method":"password","timestamp":%s}]}';
+begin
+  begin
+    perform public.excluir_minha_conta();
+    raise exception 'FALHA: excluiu a conta sem a senha';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform set_config('request.jwt.claims', format(login, extract(epoch from now())::bigint - 3600), true);
+  begin
+    perform public.excluir_minha_conta();
+    raise exception 'FALHA: excluiu a conta com um login antigo';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform set_config('request.jwt.claims', format(login, extract(epoch from now())::bigint), true);
+  perform public.excluir_minha_conta();
+end $$;
+
 reset role;
+do $$
+declare
+  a uuid := '00000000-0000-4000-8000-00000000000a';
+  b uuid := '00000000-0000-4000-8000-00000000000b';
+begin
+  if exists (select 1 from auth.users where id = b) then raise exception 'FALHA: o login de B continua'; end if;
+  if exists (select 1 from public.estados where user_id = b) then raise exception 'FALHA: os dados de B continuam'; end if;
+  if not exists (select 1 from auth.users where id = a) or not exists (select 1 from public.estados where user_id = a) then
+    raise exception 'FALHA: a exclusão de B mexeu na conta de A';
+  end if;
+end $$;
+
 rollback;
 
-select 'TUDO CERTO: cada pessoa só acessa os próprios dados, e só entram dados embaralhados' as resultado;
+select 'TUDO CERTO: cada pessoa só acessa e só exclui a própria conta, e só entram dados embaralhados' as resultado;

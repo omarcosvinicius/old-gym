@@ -135,6 +135,44 @@ test('linha apagada no painel: não apaga o aparelho e recria no próximo login'
   assert.deepEqual(b.nomes(), ['Supino secreto']);
 });
 
+test('excluir a conta: exige a senha, apaga login e dados, e só os da própria pessoa', async () => {
+  const { srv, a } = await contaComDados();
+  const amigo = aparelho(srv);
+  await amigo.conta.primeiroAcesso('amigo@teste.invalid', 'certa', OUTRA);
+  const outroCelular = aparelho(srv);
+  await outroCelular.conta.entrar(EU, SENHA);
+  await outroCelular.sinc.sincronizar();
+
+  await assert.rejects(a.conta.excluir(EU, OUTRA), /Senha incorreta. Nada foi apagado/);
+  assert.ok(srv.tabela.u1 && srv.contas[EU]);
+  assert.equal(await a.sinc.sincronizar(), true, 'senha errada não derruba a sessão');
+
+  await a.conta.excluir(EU, SENHA);
+  assert.equal(srv.tabela.u1, undefined);
+  assert.equal(srv.contas[EU], undefined);
+  assert.ok(srv.tabela.u2 && srv.contas['amigo@teste.invalid'], 'a conta do amigo continua');
+  assert.ok(!JSON.stringify(srv.pedidos).includes(SENHA));
+
+  assert.equal(await outroCelular.sinc.sincronizar(), false);
+  assert.equal(outroCelular.cliente.sessao(), null, 'o outro celular perde o acesso');
+  assert.deepEqual(outroCelular.nomes(), ['Supino secreto']);
+  await assert.rejects(a.conta.entrar(EU, SENHA), { tipo: 'credencial' });
+});
+
+test('excluir a conta: sem login recente, sem a função no banco ou sem internet, nada se perde', async () => {
+  const { srv, a } = await contaComDados();
+  srv.comSenha.clear();
+  await assert.rejects(a.cliente.excluirConta(), /código 403/);
+  srv.semExcluir = true;
+  await assert.rejects(a.conta.excluir(EU, SENHA), /não está disponível/);
+  srv.semExcluir = false;
+  srv.fora = true;
+  await assert.rejects(a.conta.excluir(EU, SENHA), { tipo: 'rede' });
+  srv.fora = false;
+  assert.ok(srv.tabela.u1 && srv.contas[EU]);
+  assert.deepEqual(a.nomes(), ['Supino secreto']);
+});
+
 test('regras da senha nova', () => {
   assert.match(conferirSenhaNova('curta', EU), /12/);
   assert.match(conferirSenhaNova('aaaaaaaaaaaaaaa', EU), /repetitiva/);

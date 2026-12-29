@@ -12,7 +12,7 @@ const bruto=()=>JSON.stringify([srv.tabela,srv.pedidos,srv.contas]);
 const E='eu@teste.invalid',P='cavalo bateria grampo',P2='janela azul no telhado';
 const salvo=()=>espera(async()=>(await texto()).includes('Tudo salvo'));
 try{
- ok('primeira tela é a de entrar',inicio.includes('Entrar')&&inicio.includes('Primeiro acesso')&&!inicio.includes('sem conta')&&!inicio.includes('Dados neste aparelho')&&inicio.includes('versão 3.1.2'));
+ ok('primeira tela é a de entrar',inicio.includes('Entrar')&&inicio.includes('Primeiro acesso')&&!inicio.includes('sem conta')&&!inicio.includes('Dados neste aparelho')&&inicio.includes('versão 3.2.0'));
  await cmd('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:1.5,mobile:true});
  await dorme(500);await js(`const L=await import('./js/logica.js');const e=L.estadoInicial();
   L.definirFoco(e,'A','Peito, ombro e tríceps');for(const x of [['Supino reto','4','8-12','22 kg cada lado','Descer devagar, banco na posição 3'],['Desenvolvimento com halteres','3','10','16 kg',''],['Tríceps corda','4','12','','']])L.adicionarExercicio(e,'A',{nome:x[0],series:x[1],repeticoes:x[2],carga:x[3],obs:x[4]});
@@ -61,6 +61,14 @@ try{
  await js(`const L=await import('./js/logica.js');localStorage.setItem('meu-treino-andamento',JSON.stringify(L.iniciarAndamento('A',L.dataISO(new Date()))))`);await recarrega(700);ok('treino em andamento não é interrompido',!await fechado()&&(await texto()).includes('Supino'));
  await clic('[data-acao=cancelar-treino]');await sim();await dorme(200);ok('depois do treino, pede para entrar',await fechado());
  await clic('#conteudo [data-acao=entrar]');await envia({email:E,senha:P2});ok('entra de novo sem perder nada',await espera(async()=>(await modal())==='')&&await salvo());await aba('treinos');ok('dados no lugar',(await texto()).includes('Supino'));
+ // Excluir a conta: cancela, erra a senha e depois exclui de verdade.
+ const amigoAntes=JSON.stringify(srv.contas['amigo@teste.invalid']);await aba('dados');await js(`document.querySelector('[data-acao=excluir-conta]').scrollIntoView({block:'center'})`);await dorme(80);await foto('t-conta-fim');
+ await clic('[data-acao=excluir-conta]');ok('excluir explica e oferece backup',(await modal()).includes('Não dá para desfazer')&&await js(`return !!document.querySelector('#modal [data-acao=exportar]')`));await foto('t-excluir');await clic('[data-acao=fechar-modal]');ok('fechar não exclui',!!srv.tabela.u1);
+ await clic('[data-acao=excluir-conta]');await envia({senha:'senha errada qualquer'});ok('senha errada não exclui',await espera(async()=>(await modal()).includes('Nada foi apagado'))&&!!srv.tabela.u1&&!!srv.contas[E]);
+ await envia({senha:P2});ok('excluiu e avisou',await espera(async()=>(await aviso()).includes('Conta excluída')));await foto('t-excluida');await clic('[data-acao=aviso-nao]');
+ ok('sumiu do servidor',!srv.tabela.u1&&!srv.contas[E]&&JSON.stringify(srv.contas['amigo@teste.invalid'])===amigoAntes);
+ ok('sumiu do aparelho',await fechado()&&(await js(`return Object.keys(localStorage).join()`))===''&&await js(`return await new Promise(o=>{const a=indexedDB.open('meu-treino',1);a.onsuccess=()=>{const g=a.result.transaction('cofre').objectStore('cofre').count();g.onsuccess=()=>{a.result.close();o(g.result===0)}}})`));
+ await abre('entrar',{email:E,senha:P2});ok('conta excluída não entra mais',await espera(async()=>(await modal()).includes('incorretos')));await clic('[data-acao=fechar-modal]');
  ok('CSP bloqueia outro site',await js(`try{await fetch('http://localhost:5392/json');return false}catch{return true}`));
  const alvoTab=await js(`return [...document.querySelectorAll('button')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<43).map(b=>b.outerHTML.slice(0,60))`);ok('botoes com tamanho de dedo '+alvoTab,!alvoTab.length);
  console.log('erros inesperados:',erros.filter(e=>!/status of 40[01]|EMPTY_RESPONSE|5392\/json|Content Security Policy/.test(e)));

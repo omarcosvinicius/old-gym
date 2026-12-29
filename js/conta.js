@@ -124,6 +124,21 @@ export function criarConta({ cliente, cofre, conferirDono = () => {} }) {
       return codigo;
     },
 
+    // Entra de novo com a senha: o servidor só aceita excluir logo depois disso. Não mexe no aparelho.
+    async excluir(email, senha) {
+      const { senhaLogin } = await C.derivarSenha(email, senha);
+      try {
+        await cliente.entrar(email, senhaLogin);
+      } catch (e) {
+        throw e.tipo === 'credencial' ? new ErroNuvem('credencial', 'Senha incorreta. Nada foi apagado.') : e;
+      }
+      try {
+        await cliente.excluirConta();
+      } catch (e) {
+        throw e.tipo === 'rede' ? new ErroNuvem('rede', 'A internet caiu antes da resposta, e a conta pode ter sido excluída. Tente de novo.') : e;
+      }
+    },
+
     async cifrar(dados, usuario) {
       return C.cifrar(await this.chave(usuario), dados, usuario);
     },

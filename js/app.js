@@ -2,6 +2,7 @@
 import * as L from './logica.js';
 import * as S from './series.js';
 import * as R from './resumo.js';
+import { dicaDoDia, responderDica } from './dicas.js';
 import { ajudaCadastro, ajudaCompleta } from './ajuda.js';
 import { criarCliente, criarSincronizador } from './nuvem.js';
 import { SENHA_MINIMA, criarCofre, criarConta } from './conta.js';
@@ -119,14 +120,14 @@ function perguntarConflito(local, nuvem) {
 }
 
 // Formulário de conta: mostra o erro no próprio formulário e trava o botão enquanto espera.
-function formConta({ titulo, explicacao = '', campos, botao, extra = '', aoEnviar }) {
+function formConta({ titulo, explicacao = '', campos, botao, extra = '', perigo = false, aoEnviar }) {
   abrirModal(`
     ${cabecalho(titulo)}
     ${explicacao ? `<p class="suave">${explicacao}</p>` : ''}
     <form id="form-conta">
       <p class="erro" role="alert"></p>
       ${campos}
-      <button type="submit" class="botao">${botao}</button>
+      <button type="submit" class="botao${perigo ? ' perigo' : ''}">${botao}</button>
       ${extra}
     </form>`);
   const form = $('#form-conta');
@@ -243,6 +244,11 @@ async function sairDaConta() {
   if (!await confirmar(pendente ? 'Sair e perder alterações?' : 'Sair da conta?', pendente
     ? 'ATENÇÃO: há alterações que ainda NÃO foram para a nuvem e serão PERDIDAS.'
     : 'Os dados saem deste aparelho e continuam na nuvem.', 'Sair', true)) return;
+  await limparAparelho();
+}
+
+// Tira a conta e os dados deste aparelho. O servidor não muda.
+async function limparAparelho() {
   clearTimeout(esperaEnvio);
   const saida = Promise.all([cliente.sair(), cofre.apagar()]);
   sinc.esquecer();
@@ -254,6 +260,25 @@ async function sairDaConta() {
   situacao = { tipo: '', texto: '' };
   render();
   await saida;
+}
+
+function formExcluirConta() {
+  const { email } = cliente.sessao();
+  formConta({
+    titulo: 'Excluir minha conta',
+    explicacao: 'O seu acesso, os treinos, o calendário e as avaliações serão apagados agora, da nuvem e deste aparelho. <strong>Não dá para desfazer.</strong>',
+    campos: `<p class="suave">Quer guardar uma cópia? Exporte antes de excluir. O arquivo abre com a sua senha ou com o código de recuperação, mas para usá-lo de novo no app você vai precisar de outra conta.</p>
+      <button type="button" class="botao vazado" data-acao="exportar">Exportar backup</button>
+      ${campoSenha('senha', 'Digite a sua senha para confirmar', 'current-password')}`,
+    botao: 'Excluir para sempre',
+    perigo: true,
+    aoEnviar: async d => {
+      await conta.excluir(email, d.senha);
+      fecharModal();
+      await limparAparelho();
+      avisar('Conta excluída', 'O seu acesso e os seus dados foram apagados da nuvem e deste aparelho. Se usa o app em outro aparelho, toque nele em "Sair e apagar deste aparelho".');
+    },
+  });
 }
 
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
@@ -393,6 +418,22 @@ function itemFicha(ex) {
   </div>`;
 }
 
+// Uma dica por vez, só com a ficha aberta: nunca durante o treino.
+function blocoDica() {
+  const d = andamento ? null : dicaDoDia(estado, L.dataISO(new Date()));
+  if (!d) return '';
+  return `<section class="dica" aria-label="Dica de treino">
+    <p class="suave">Dica${d.treino ? ` do treino ${d.treino}` : ''}</p>
+    <h2>${esc(d.titulo)}</h2>
+    <p>${esc(d.motivo)}</p>
+    <p>${esc(d.texto)}</p>
+    <div class="botoes">
+      <button class="mini" data-acao="responder-dica" data-id="sim">Foi útil</button>
+      <button class="mini" data-acao="responder-dica" data-id="nao">Não ajudou</button>
+    </div>
+  </section>`;
+}
+
 function telaTreinos() {
   const t = L.acharTreino(estado, ui.treino);
   const ids = estado.treinos.map(x => x.id);
@@ -413,6 +454,7 @@ function telaTreinos() {
     ${andamento
       ? `<button class="botao" data-acao="continuar-treino">Continuar treino ${andamento.treino}</button>`
       : itens ? `<button class="botao" data-acao="iniciar-treino">Iniciar treino ${t.id}</button>` : ''}
+    ${blocoDica()}
     ${itens
       ? `<ol class="lista">${itens}</ol>`
       : `<p class="vazio">Nenhum exercício no treino ${t.id}.<br>Toque em “Adicionar exercício”.</p>`}
@@ -1161,7 +1203,13 @@ function telaDados() {
       <button class="botao vazado" data-acao="${bloqueio.ligado() ? 'desligar-bloqueio">Desligar' : 'ligar-bloqueio">Ligar'}</button>
     </section>` : ''}
     <section class="secao"><div class="botoes"><button class="botao vazado" data-acao="ajuda">Ajuda</button><button class="botao vazado" data-acao="instalar">Instalar</button></div></section>
-    ${temDono ? '<section class="secao"><button class="botao perigo" data-acao="sair">Sair e apagar deste aparelho</button></section>' : ''}
+    <section class="secao">
+      <h2>Dicas de treino</h2>
+      <p>Aparecem na aba Treinos, calculadas neste aparelho pelo seu histórico. Estão <strong>${estado.dicas.ligadas ? 'ligadas' : 'desligadas'}</strong>.</p>
+      <button class="botao vazado" data-acao="alternar-dicas">${estado.dicas.ligadas ? 'Desligar' : 'Ligar'}</button>
+    </section>
+    ${temDono ? '<section class="secao"><h2>Sair</h2><p>A conta e os dados continuam na nuvem.</p><button class="botao perigo" data-acao="sair">Sair e apagar deste aparelho</button></section>' : ''}
+    ${cliente?.sessao() ? '<section class="secao"><h2>Excluir conta</h2><p>Apaga o seu acesso e todos os seus dados, na nuvem e aqui.</p><button class="botao perigo" data-acao="excluir-conta">Excluir minha conta</button></section>' : ''}
     ${rodape}`;
 }
 
@@ -1396,6 +1444,16 @@ document.addEventListener('click', async e => {
     case 'desligar-bloqueio': bloqueio.desligar(); render(); break;
     case 'sincronizar': sincronizar(); break;
     case 'sair': sairDaConta(); break;
+    case 'excluir-conta': formExcluirConta(); break;
+    case 'alternar-dicas': estado.dicas.ligadas = !estado.dicas.ligadas; salvar(); render(); break;
+    case 'responder-dica': {
+      const dia = L.dataISO(new Date());
+      const dica = dicaDoDia(estado, dia);
+      if (dica) responderDica(estado, dica, id === 'sim', dia);
+      salvar(); render();
+      avisar('Resposta anotada', id === 'sim' ? 'Amanhã pode aparecer outra dica.' : 'Esse tipo de dica vai demorar mais para voltar. Para não ver nenhuma, desligue em Conta.');
+      break;
+    }
     case 'conflito': {
       const responder = responderConflito;
       responderConflito = null;
