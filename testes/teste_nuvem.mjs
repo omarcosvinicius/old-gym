@@ -203,7 +203,8 @@ test('a versão do app é a mesma no código e no package.json', async () => {
 test('todos os arquivos do app estão na lista para funcionar sem internet', () => {
   const raiz = new URL('../', import.meta.url);
   const lista = [...ler('sw.js').match(/ARQUIVOS = \[([^\]]*)\]/)[1].matchAll(/'\.\/([^']*)'/g)].map(m => m[1]);
-  const pastas = ['js', 'css', 'icones'].flatMap(p => readdirSync(new URL(p, raiz)).map(f => `${p}/${f}`));
+  // As partes do avatar ficam de fora: só quem cria um avatar baixa, e só as que usa (guardadas na hora pelo sw.js).
+  const pastas = ['js', 'css', 'icones'].flatMap(p => readdirSync(new URL(p, raiz)).map(f => `${p}/${f}`)).filter(f => f !== 'icones/avatar');
   for (const f of ['index.html', 'manifest.webmanifest', ...pastas]) assert.ok(lista.includes(f), `falta no sw.js: ${f}`);
   for (const f of lista) assert.ok(existsSync(new URL(f, raiz)), `não existe: ${f}`);
   for (const i of JSON.parse(ler('manifest.webmanifest')).icons) assert.ok(lista.includes(i.src), i.src);

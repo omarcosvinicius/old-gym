@@ -1,0 +1,32 @@
+// Gerado junto com as imagens de icones/avatar/: não editar à mão.
+// Posição de cada parte (x, y) no desenho de LADO x LADO.
+export const LADO = 640;
+export const PARTES = {
+  'base': [13, 64],
+  'rosto-redondo': [206, 218],
+  'rosto-quadrado': [206, 253],
+  'orelhas-grandes': [190, 204],
+  'olhos-redondos': [242, 206],
+  'sobrancelha-natural': [237, 186],
+  'cavanhaque': [265, 290],
+  'bigode': [267, 291],
+  'boca-sorriso': [260, 299],
+  'fundo-barba-reto': [206, 253],
+  'barba-reto': [216, 248],
+  'fundo-barba-redondo': [206, 218],
+  'barba-redondo': [216, 244],
+  'fundo-barba-quadrado': [206, 253],
+  'barba-quadrado': [220, 258],
+  'cabelo-curto': [205, 49],
+  'sombra-curto': [213, 117],
+  'cabelo-cacheado': [184, 33],
+  'sombra-cacheado': [205, 119],
+  'cabelo-degrade': [208, 45],
+  'sombra-degrade': [217, 119],
+  'cabelo-tras': [192, 40],
+  'sombra-tras': [208, 113],
+  'cabelo-black': [147, 12],
+  'sombra-black': [200, 117],
+  'cabelo-mullet': [180, 36],
+  'sombra-mullet': [208, 121],
+};

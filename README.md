@@ -59,6 +59,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 
 ## Versões
 
+- **3.3.0** (dezembro de 2026): avatar opcional na aba Avaliações, montado no aparelho, com rosto, cabelo, barba e cores à escolha.
 - **3.2.0** (dezembro de 2026): dicas de treino calculadas no aparelho, que dá para desligar, e exclusão da própria conta.
 - **3.1.2** (dezembro de 2026): a avaliação mostra se o % de gordura foi calculado ou digitado, e a Ajuda explica o protocolo usado.
 - **3.1.1** (dezembro de 2026): a Ajuda explica como ver o exercício também no smartwatch.
@@ -89,6 +90,8 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 | `js/frases.js` | frases dos resumos (para trocar ou acrescentar) |
 | `js/descanso.js` | contagem do descanso, avisos e tela ligada |
 | `js/dicas.js` | dicas de treino, calculadas no aparelho |
+| `js/avatar.js` | avatar: opções e montagem do desenho no aparelho |
+| `js/avatar-partes.js` e `icones/avatar/` | partes do desenho e a posição de cada uma |
 | `js/grafico.js` | gráfico de linha em SVG |
 | `js/nuvem.js` | login e sincronização |
 | `js/cripto.js` | criptografia de ponta a ponta |
@@ -100,7 +103,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 | `supabase/3-senha-esquecida.sql` | cria uma senha provisória sem apagar os dados |
 | `supabase/4-excluir-conta.sql` | deixa cada pessoa excluir a própria conta |
 | `docs/telas/` | imagens deste README |
-| `testes/` | testes: `npm test` (regras, nuvem e criptografia) e `npm run test:tela`, `npm run test:tela-treino` e `npm run test:tela-abertura` (telas no Chrome) |
+| `testes/` | testes: `npm test` (regras, nuvem e criptografia) e `npm run test:tela`, `npm run test:tela-treino`, `npm run test:tela-avatar` e `npm run test:tela-abertura` (telas no Chrome) |
 
 `index.html`, `sw.js` e `manifest.webmanifest` ficam na raiz: o GitHub Pages abre o app por ela, e o `sw.js` só controla a pasta em que está.
 

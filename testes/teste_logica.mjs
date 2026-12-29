@@ -193,7 +193,7 @@ test('dados da versão 2 viram a versão atual sem perder nada', () => {
     treinos: ['A', 'B', 'C', 'D'].map(id => ({ id, foco: 'f' + id, exercicios: [{ id: 'x' + id, nome: 'Supino', series: '4', repeticoes: '10', carga: '20 kg', obs: '', historico: [{ data: '2026-12-01', carga: '18 kg' }] }] })),
   };
   const grupos = [{ series: 4, tecnica: 'normal', reps: [10], max: null, cargas: [20], segundos: null }];
-  assert.deepEqual(L.normalizarEstado(structuredClone(v2)), { ...v2, versao: L.VERSAO, meta: 3, dicas: { ligadas: true, respostas: [] },
+  assert.deepEqual(L.normalizarEstado(structuredClone(v2)), { ...v2, versao: L.VERSAO, meta: 3, dicas: { ligadas: true, respostas: [] }, avatar: null,
     treinos: v2.treinos.map(t => ({ ...t, exercicios: [{ id: 'x' + t.id, nome: 'Supino', tipo: 'total', grupos, obs: '', antigo: { series: '4', repeticoes: '10', carga: '20 kg' },
       historico: [{ data: '2026-12-01', grupos: [{ alvo: '10', cargas: [18] }] }] }] })) });
 });

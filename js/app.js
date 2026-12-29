@@ -3,6 +3,7 @@ import * as L from './logica.js';
 import * as S from './series.js';
 import * as R from './resumo.js';
 import { dicaDoDia, responderDica } from './dicas.js';
+import { OPCOES, CATEGORIAS, AVATAR_PADRAO, desenharAvatar, baixarAvatar } from './avatar.js';
 import { ajudaCadastro, ajudaCompleta } from './ajuda.js';
 import { criarCliente, criarSincronizador } from './nuvem.js';
 import { SENHA_MINIMA, criarCofre, criarConta } from './conta.js';
@@ -17,7 +18,8 @@ const CHAVE_ANDAMENTO = 'meu-treino-andamento'; // treino em curso: fica só nes
 const ABAS = ['treinos', 'calendario', 'avaliacoes', 'dados'];
 
 const hoje = new Date();
-const ui = { aba: 'treinos', treino: 'A', ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, avaliacao: null, medida: 'peso', treinando: false, ajuda: false };
+const ui = { aba: 'treinos', treino: 'A', ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, avaliacao: null, medida: 'peso', treinando: false, ajuda: false,
+  avatar: null }; // avatar: edição aberta, { escolhas, categoria }; só vai para os dados ao salvar
 let estado = carregar();
 let andamento = carregarAndamento();
 
@@ -256,7 +258,7 @@ async function limparAparelho() {
   localStorage.removeItem(CHAVE + '-copia-com-erro');
   encerrarAndamento();
   estado = L.estadoInicial();
-  ui.avaliacao = null;
+  ui.avaliacao = ui.avatar = null;
   situacao = { tipo: '', texto: '' };
   render();
   await saida;
@@ -365,7 +367,7 @@ function render() {
   const inicio = telaInicial();
   if (inicio) ui.aba = 'dados';
   $('#abas').hidden = inicio;
-  document.body.dataset.tela = ui.aba; // escolhe a pose do fundo
+  document.body.dataset.tela = ui.aba === 'avaliacoes' && ui.avatar ? 'avatar' : ui.aba; // escolhe a pose do fundo
   document.querySelectorAll('#abas button').forEach(b => {
     const ativa = b.dataset.aba === ui.aba;
     b.classList.toggle('ativa', ativa);
@@ -376,9 +378,10 @@ function render() {
   if (inicio) html = telaBoasVindas();
   else if (ui.aba === 'treinos') html = ui.treinando ? telaTreinando() : telaTreinos();
   else if (ui.aba === 'calendario') html = telaCalendario();
-  else if (ui.aba === 'avaliacoes') html = ui.avaliacao ? telaAvaliacao() : telaAvaliacoes();
+  else if (ui.aba === 'avaliacoes') html = ui.avatar ? telaAvatar() : ui.avaliacao ? telaAvaliacao() : telaAvaliacoes();
   else html = ui.ajuda ? telaAjuda() : telaDados();
   $('#conteudo').innerHTML = html;
+  desenharAvatares();
   desenharDescanso();
   bloqueio.atualizar();
 }
@@ -965,11 +968,44 @@ function telaAvaliacoes() {
     </button></li>`;
   }).join('');
   return `
-    <h1>Avaliações</h1>
+    ${estado.avatar
+      ? '<div class="linha"><h1>Avaliações</h1><button class="meu-avatar" data-acao="editar-avatar" aria-label="Editar meu avatar"><canvas data-avatar></canvas></button></div>'
+      : '<div class="linha"><h1>Avaliações</h1><button class="mini criar-avatar" data-acao="editar-avatar">Criar avatar</button></div>'}
     ${lista.length ? ultimaAvaliacao(lista[0], lista[1]) : '<p class="vazio">Nenhuma avaliação registrada.</p>'}
     <button class="botao" data-acao="nova-avaliacao">Nova avaliação</button>
     ${blocoEvolucao()}
     ${itens ? `<ul class="lista">${itens}</ul>` : ''}`;
+}
+
+// --- Avatar ---
+function telaAvatar() {
+  const { escolhas, categoria } = ui.avatar;
+  const opcao = (g, v, [nome, rgb]) => {
+    const comum = `data-acao="opcao-avatar" data-id="${g}" data-valor="${v}" aria-pressed="${escolhas[g] === v}"`;
+    return rgb ? `<button class="cor" ${comum} aria-label="${nome}"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="rgb(${rgb})"/></svg></button>`
+      : `<button class="opcao" ${comum}>${nome}</button>`;
+  };
+  return `
+    <h1>Meu avatar</h1>
+    <div class="avatar-fixo"><canvas class="avatar-grande" data-avatar role="img" aria-label="Prévia do avatar"></canvas>
+    <div class="categorias">${Object.entries(CATEGORIAS).map(([c, [nome]]) =>
+      `<button data-acao="categoria-avatar" data-id="${c}" aria-pressed="${c === categoria}">${nome}</button>`).join('')}</div></div>
+    <p id="avatar-erro" class="erro" role="alert"></p>
+    ${CATEGORIAS[categoria][1].map(g => `<h2 class="grupo">${OPCOES[g].titulo}</h2>
+      <div class="${OPCOES[g].cores ? 'cores' : 'opcoes'}">${Object.entries(OPCOES[g].itens).map(([v, item]) => opcao(g, v, item)).join('')}</div>`).join('')}
+    <div class="botoes acoes-avatar">
+      <button class="botao vazado" data-acao="cancelar-avatar">Cancelar</button>
+      <button class="botao" data-acao="salvar-avatar">Salvar</button>
+    </div>`;
+}
+
+async function desenharAvatares() {
+  const canvas = $('[data-avatar]');
+  if (!canvas) return;
+  const completo = await desenharAvatar(canvas, ui.avatar?.escolhas ?? estado.avatar);
+  if (!canvas.isConnected) return;
+  canvas.classList.toggle('falhou', !completo);
+  if (ui.avatar) $('#avatar-erro').textContent = completo ? '' : 'Não foi possível baixar esta parte do desenho. Confira a internet e toque de novo.';
 }
 
 function ultimaAvaliacao(av, anterior) {
@@ -1208,6 +1244,11 @@ function telaDados() {
       <p>Aparecem na aba Treinos, calculadas neste aparelho pelo seu histórico. Estão <strong>${estado.dicas.ligadas ? 'ligadas' : 'desligadas'}</strong>.</p>
       <button class="botao vazado" data-acao="alternar-dicas">${estado.dicas.ligadas ? 'Desligar' : 'Ligar'}</button>
     </section>
+    ${estado.avatar ? `<section class="secao">
+      <h2>Avatar</h2>
+      <p>Aparece no topo da aba Avaliações.</p>
+      <button class="botao vazado" data-acao="remover-avatar">Remover avatar</button>
+    </section>` : ''}
     ${temDono ? '<section class="secao"><h2>Sair</h2><p>A conta e os dados continuam na nuvem.</p><button class="botao perigo" data-acao="sair">Sair e apagar deste aparelho</button></section>' : ''}
     ${cliente?.sessao() ? '<section class="secao"><h2>Excluir conta</h2><p>Apaga o seu acesso e todos os seus dados, na nuvem e aqui.</p><button class="botao perigo" data-acao="excluir-conta">Excluir minha conta</button></section>' : ''}
     ${rodape}`;
@@ -1422,6 +1463,28 @@ document.addEventListener('click', async e => {
     case 'nova-avaliacao': formAvaliacao(null); break;
     case 'abrir-avaliacao': ui.avaliacao = id; render(); window.scrollTo(0, 0); break;
     case 'voltar': ui.avaliacao = null; render(); break;
+    case 'editar-avatar':
+      ui.avatar = { escolhas: { ...(estado.avatar ?? AVATAR_PADRAO) }, categoria: 'pele' };
+      render(); window.scrollTo(0, 0);
+      break;
+    case 'categoria-avatar': ui.avatar.categoria = id; render(); break;
+    case 'opcao-avatar': // sem redesenhar a tela: a prévia muda e o foco continua no botão
+      ui.avatar.escolhas[id] = alvo.dataset.valor;
+      document.querySelectorAll(`[data-acao=opcao-avatar][data-id=${id}]`).forEach(b => b.setAttribute('aria-pressed', b === alvo));
+      desenharAvatares();
+      break;
+    case 'cancelar-avatar': ui.avatar = null; render(); window.scrollTo(0, 0); break;
+    case 'salvar-avatar':
+      estado.avatar = ui.avatar.escolhas;
+      ui.avatar = null;
+      salvar(); render(); window.scrollTo(0, 0);
+      break;
+    case 'remover-avatar':
+      if (await confirmar('Remover o avatar?', 'As escolhas serão apagadas. As avaliações continuam iguais.', 'Remover', true)) {
+        estado.avatar = ui.avatar = null;
+        salvar(); render();
+      }
+      break;
     case 'editar-avaliacao': formAvaliacao(estado.avaliacoes.find(a => a.id === id)); break;
     case 'excluir-avaliacao':
       if (await confirmar('Excluir esta avaliação?', 'Não dá para desfazer.', 'Excluir', true)) {
@@ -1510,6 +1573,7 @@ render();
 // Se o abertura.js não carregou, a tela de abertura ficaria parada na frente do app.
 document.querySelector('#abertura:not([data-ativa])')?.remove();
 if (andamento?.fim) descanso.iniciar(andamento.fim);
+if (estado.avatar) baixarAvatar(estado.avatar);
 
 sincronizar();
 window.addEventListener('online', sincronizar);

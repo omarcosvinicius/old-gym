@@ -278,6 +278,33 @@ label.extra input { flex: none; width: 70px; margin: 0; padding: 10px 4px; text-
 .calculados span { display: block; font-size: 14px; color: var(--suave); }
 .calculados strong { font-size: 23px; color: var(--ouro-claro); }
 
+/* Avatar */
+/* Botão baixo, com a área de toque maior que o desenho. */
+.criar-avatar { position: relative; min-height: 32px; margin-bottom: 8px; padding: 0 11px; font-size: 13.5px; }
+.criar-avatar::after { content: ""; position: absolute; inset: -6px 0; }
+.linha:has(> .criar-avatar) h1 { margin-bottom: 8px; }
+.meu-avatar { flex: none; width: 112px; height: 113px; margin: -6px 0 8px; border-bottom: 1.5px solid var(--ouro-escuro); }
+.meu-avatar canvas { display: block; width: 100%; }
+.meu-avatar:has(.falhou) { height: 46px; margin: 0; border: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--borda); }
+.meu-avatar:has(.falhou)::after { content: "Meu avatar"; }
+.meu-avatar .falhou { display: none; }
+[data-tela=avatar] #marca { display: none; }
+/* Fica à vista enquanto as opções rolam. */
+.avatar-fixo { position: sticky; top: env(safe-area-inset-top); z-index: 1; background: var(--fundo); }
+.avatar-grande { display: block; width: min(250px, 30vh); aspect-ratio: 1; margin: 0 auto; }
+.categorias { display: grid; grid-template-columns: repeat(4, 1fr); border: solid var(--ouro-escuro); border-width: 1.5px 0 1px; }
+.categorias button { min-width: 0; min-height: 44px; border-bottom: 3px solid transparent; font-size: 14px; color: var(--suave); }
+.categorias [aria-pressed=true] { color: #fff; border-color: var(--ouro); }
+.opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 8px; }
+.opcao { min-height: 46px; padding: 4px 8px; border-radius: 6px; background: #1f1d1a; box-shadow: inset 0 0 0 1px var(--borda); font-weight: 600; }
+.opcao[aria-pressed=true] { background: var(--ouro); color: #201503; box-shadow: none; }
+.cores { display: grid; grid-template-columns: repeat(6, minmax(0, 46px)); gap: 6px; margin-top: 8px; }
+.cor { aspect-ratio: 1; padding: 4px; border-radius: 50%; }
+.cor svg { display: block; }
+.cor circle { stroke: var(--borda); }
+.cor[aria-pressed=true] { box-shadow: 0 0 0 2.5px var(--ouro-claro); }
+.acoes-avatar { margin-top: 16px; }
+
 /* Janelas */
 .veu { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; background: #000a; }
 #aviso { z-index: 20; }
@@ -323,6 +350,7 @@ label.extra input { flex: none; width: 70px; margin: 0; padding: 10px 4px; text-
   .colunas, .linha-serie { grid-template-columns: 46px 8px minmax(0, 1fr) 74px 30px; gap: 0 5px; }
   .linha-serie .simbolo { width: 30px; }
   .linha-serie > input { font-size: 15px; }
+  .categorias button { font-size: 12.5px; }
   #descanso { padding-inline: 14px; gap: 6px; }
   #descanso .botao { padding: 0 12px; }
   .medidas strong { font-size: 25px; }

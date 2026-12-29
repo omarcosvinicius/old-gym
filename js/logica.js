@@ -2,14 +2,16 @@
 // Testadas em testes/teste_logica.mjs  ->  node --test testes/
 
 import * as S from './series.js';
+import { limparAvatar } from './avatar.js';
 
 // Versão do app, mostrada na tela Conta. Mudar junto com o package.json.
-export const VERSAO_APP = '3.2.0';
+export const VERSAO_APP = '3.3.0';
 
 // Formato dos dados. Versão 2: treinos D a F, descanso e histórico de cargas. Versão 3: meta semanal e exercícios pulados.
 // Versão 4: séries, repetições e cargas em campos próprios (ver series.js), bi-set e repetições feitas no histórico.
 // Versão 5: dicas de treino, com as respostas da pessoa.
-export const VERSAO = 5;
+// Versão 6: avatar (só as escolhas).
+export const VERSAO = 6;
 export const TREINOS_IDS = ['A', 'B', 'C', 'D', 'E', 'F']; // os possíveis
 export const TREINOS_FIXOS = ['A', 'B', 'C'];              // os que sempre existem
 export const DESCANSOS = [30, 45, 60, 90, 120, 180];       // segundos
@@ -139,6 +141,7 @@ export function estadoInicial() {
     descanso: DESCANSO_PADRAO,
     meta: META_PADRAO, // treinos por semana
     dicas: { ligadas: true, respostas: [] }, // ver dicas.js
+    avatar: null, // opcional, ver avatar.js
   };
 }
 
@@ -156,6 +159,7 @@ export function normalizarEstado(obj) {
   definirDescanso(novo, obj.descanso);
   definirMeta(novo, obj.meta);
   novo.dicas = limparDicas(obj.dicas);
+  novo.avatar = limparAvatar(obj.avatar);
   for (const t of novo.treinos) {
     const orig = obj.treinos.find(x => x && x.id === t.id);
     if (!orig) continue;
@@ -186,7 +190,7 @@ export function normalizarEstado(obj) {
 }
 
 export function temConteudo(estado) {
-  return estado.avaliacoes.length > 0 || Object.keys(estado.registros).length > 0
+  return estado.avatar != null || estado.avaliacoes.length > 0 || Object.keys(estado.registros).length > 0
     || estado.treinos.length > TREINOS_FIXOS.length || estado.treinos.some(t => t.foco || t.exercicios.length > 0);
 }
 
