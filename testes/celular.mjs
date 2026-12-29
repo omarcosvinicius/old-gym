@@ -43,7 +43,7 @@ await entrarNaConta(js); // o app é só para quem tem conta
 await cmd('Page.reload');
 
 console.log(`
-Old Academy aberto em tamanho de celular (${LARGURA} x ${ALTURA}), com dados de exemplo e nuvem simulada.
+Old Gym aberto em tamanho de celular (${LARGURA} x ${ALTURA}), com dados de exemplo e nuvem simulada.
 
   Alterou o código?  Salve e aperte F5 na janela do app.
   Ver a tela de entrar:  Conta > Sair e apagar deste aparelho.

@@ -1,4 +1,4 @@
--- Old Academy: tabela dos dados na nuvem.
+-- Old Gym: tabela dos dados na nuvem.
 -- Rodar uma vez em Supabase > SQL Editor. Pode ser rodado de novo sem perder dados.
 -- O app embaralha tudo no aparelho antes de enviar (cripto.js): aqui só chegam dados ilegíveis.
 -- Cada pessoa tem UMA linha, e só ela consegue ler ou alterar essa linha.

@@ -1,4 +1,4 @@
-// Telas do app "Old Academy". As regras ficam em logica.js.
+// Telas do app "Old Gym". As regras ficam em logica.js.
 import * as L from './logica.js';
 import * as R from './resumo.js';
 import { criarCliente, criarSincronizador } from './nuvem.js';
@@ -842,13 +842,13 @@ function telaInicial() {
   return Boolean(cliente) && !cliente.sessao() && !andamento;
 }
 
-const rodape = `<p class="rodape">Old Academy, versão ${L.VERSAO_APP}<br>Criado por Marcos Vinícius Baeta de Mello</p>`;
+const rodape = `<p class="rodape">Old Gym, versão ${L.VERSAO_APP}<br>Criado por Marcos Vinícius Baeta de Mello</p>`;
 
 function telaBoasVindas() {
   const { usuario } = sinc.estado(); // dono dos dados deste aparelho, se o acesso dele terminou
   const temDados = L.temConteudo(estado);
   return `
-    <h1>${usuario ? 'Entre de novo' : 'Bem-vindo ao Old Academy'}</h1>
+    <h1>${usuario ? 'Entre de novo' : 'Bem-vindo ao Old Gym'}</h1>
     <p>${usuario ? 'Seu acesso expirou. Os dados continuam neste aparelho e voltam a sincronizar quando você entrar.'
       : 'Entre com o seu e-mail e a sua senha. Os treinos ficam guardados na nuvem, criptografados.'}</p>
     <button class="botao" data-acao="entrar">Entrar</button>
@@ -871,14 +871,14 @@ const PASSOS = {
     'Toque em <strong>Compartilhar</strong> (quadrado com seta para cima). Se não aparecer, toque antes em <strong>•••</strong>.',
     'Role a lista e toque em <strong>Adicionar à Tela de Início</strong>.',
     'Toque em <strong>Adicionar</strong>.',
-    'Abra o Old Academy pelo ícone novo e só então entre na conta.'],
+    'Abra o Old Gym pelo ícone novo e só então entre na conta.'],
   nota: 'No iPhone, o app instalado não aproveita o login feito no Safari. Por isso, instale primeiro.' },
   android: { nome: 'Android', passos: [
     'Abra esta página no <strong>Chrome</strong>.',
     'Toque no menu <strong>⋮</strong>, no canto de cima.',
     'Toque em <strong>Adicionar à tela inicial</strong> ou <strong>Instalar app</strong>.',
     'Confirme em <strong>Instalar</strong>.',
-    'Abra o Old Academy pelo ícone novo.'],
+    'Abra o Old Gym pelo ícone novo.'],
   nota: 'Os nomes podem mudar um pouco conforme a versão do Android.' },
 };
 
@@ -945,7 +945,7 @@ function blocoConta() {
 }
 
 async function exportar() {
-  const nome = `old-academy-backup-${L.dataISO(new Date())}.json`;
+  const nome = `old-gym-backup-${L.dataISO(new Date())}.json`;
   let conteudo = estado;
   const sessao = cliente?.sessao();
   if (sessao) {
@@ -966,7 +966,7 @@ async function exportar() {
 async function entregarArquivo(arquivo, pronto = false) {
   if (navigator.canShare?.({ files: [arquivo] })) {
     try {
-      await navigator.share({ files: [arquivo], title: 'Backup Old Academy' });
+      await navigator.share({ files: [arquivo], title: 'Backup Old Gym' });
       return;
     } catch (err) {
       if (err.name === 'AbortError') return;

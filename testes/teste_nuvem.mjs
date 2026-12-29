@@ -209,3 +209,14 @@ test('todos os arquivos do app estão na lista para funcionar sem internet', () 
   for (const i of JSON.parse(ler('manifest.webmanifest')).icons) assert.ok(lista.includes(i.src), i.src);
   for (const [, f] of ler('index.html').matchAll(/(?:href|src)="([^"]*)"/g)) assert.ok(lista.includes(f), f);
 });
+
+test('o nome do app é Old Gym, e os identificadores internos não mudaram', () => {
+  for (const f of ['index.html', 'manifest.webmanifest', 'js/app.js']) {
+    assert.match(ler(f), /Old Gym/);
+    assert.doesNotMatch(ler(f), /old.?academy/i);
+  }
+  // Trocar estes textos faria os dados e backups já gravados deixarem de abrir.
+  assert.match(ler('js/app.js'), /CHAVE = 'meu-treino-dados'/);
+  assert.match(ler('js/app.js'), /app: 'meu-treino'/);
+  assert.match(ler('js/nuvem.js'), /'meu-treino-sessao'/);
+});

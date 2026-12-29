@@ -1,8 +1,8 @@
-// Regras do app "Old Academy" (sem nada de tela).
+// Regras do app "Old Gym" (sem nada de tela).
 // Testadas em testes/teste_logica.mjs  ->  node --test testes/
 
 // Versão do app, mostrada na tela Conta. Mudar junto com o package.json.
-export const VERSAO_APP = '2.1.0';
+export const VERSAO_APP = '2.2.0';
 
 // Formato dos dados. Versão 2: treinos D a F, descanso e histórico de cargas. Versão 3: meta semanal e exercícios pulados.
 export const VERSAO = 3;

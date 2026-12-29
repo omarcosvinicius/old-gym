@@ -1,12 +1,12 @@
-<p align="center"><img src="icones/emblema.webp" width="240" alt="Old Academy"></p>
+<p align="center"><img src="icones/emblema.webp" width="240" alt="Old Gym"></p>
 
-<h1 align="center">Old Academy</h1>
+<h1 align="center">Old Gym</h1>
 
 <p align="center">Seu caderno de treino no celular: fichas, cargas, calendário e avaliação física.<br>
 Funciona sem internet, sem anúncios e com os dados criptografados.</p>
 
-<p align="center"><strong>Versão 2.1.0</strong> · Android, iPhone e computador<br>
-<a href="https://omarcosvinicius.github.io/old-academy/"><strong>Abrir o app</strong></a></p>
+<p align="center"><strong>Versão 2.2.0</strong> · Android, iPhone e computador<br>
+<a href="https://omarcosvinicius.github.io/old-gym/"><strong>Abrir o app</strong></a></p>
 
 ## Telas
 
@@ -55,6 +55,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 
 ## Versões
 
+- **2.2.0** (dezembro de 2026): o app passa a se chamar **Old Gym** (antes, Old Academy), com letreiro e endereço novos. Contas, treinos e backups continuam os mesmos.
 - **2.1.0** (dezembro de 2026): o app passa a ser só para quem tem e-mail e senha cadastrados. Quem usava sem conta não perde nada: os treinos vão para a conta ao entrar.
 - **2.0.0** (dezembro de 2026): visual dourado novo, tela inicial, guia de instalação, conclusão por exercício, pular exercício, meta semanal, resumo do mês e resultado da avaliação.
 - **1.0.0** (dezembro de 2026): fichas, modo treino, calendário, avaliações, gráficos, conta com criptografia e tela de abertura.
@@ -95,5 +96,5 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 
 ## Desenvolvedor
 
-Criado e desenvolvido por **Marcos Vinícius Baeta de Mello**, criador do Old Academy.
+Criado e desenvolvido por **Marcos Vinícius Baeta de Mello**, criador do Old Gym.
 GitHub: [@omarcosvinicius](https://github.com/omarcosvinicius)
