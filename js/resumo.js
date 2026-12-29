@@ -157,6 +157,13 @@ function mudancas(gordura, magra) {
 // O % veio das dobras (Faulkner) ou foi digitado?
 const metodo = c => (c.percFaulkner != null && c.percGordura === c.percFaulkner ? 'dobras' : 'digitado');
 
+// Diz de onde veio o % de gordura da avaliação; vazio quando não há %.
+export function origemPercentual(av) {
+  const c = L.calcularComposicao(av);
+  if (c.percGordura == null) return '';
+  return metodo(c) === 'dobras' ? '% de gordura calculado pelas 4 dobras (protocolo de Faulkner).' : '% de gordura digitado, sem cálculo do app.';
+}
+
 // Devolve { tipo, frase, detalhes, conselho }.
 export function resumoAvaliacao(atual, anterior) {
   const pronto = (tipo, detalhes, conselho = '') =>

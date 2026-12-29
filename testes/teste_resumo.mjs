@@ -127,6 +127,15 @@ test('avaliação: textos com os números, medidas e conselho', () => {
   assert.match(R.resumoAvaliacao(av('2026-12-01', 14, 68), av('2026-09-01', 14, 66)).detalhes[0], /manteve a gordura e ganhou 2 kg de massa magra/);
 });
 
+test('avaliação: diz se o % de gordura foi calculado ou digitado', () => {
+  const dobras = { subescapular: 10, tricipital: 12, abdominal: 15, suprailiaca: 14 };
+  assert.match(R.origemPercentual(dobras), /calculado.*Faulkner/);
+  assert.match(R.origemPercentual({ ...dobras, percGordura: 13.6 }), /calculado/);
+  assert.match(R.origemPercentual({ ...dobras, percGordura: 20 }), /digitado/);
+  assert.match(R.origemPercentual({ percGordura: 20 }), /digitado/);
+  assert.equal(R.origemPercentual({ peso: 80, subescapular: 10 }), '');
+});
+
 test('avaliação: primeira, só peso e só medidas', () => {
   const a = { id: 'a', data: '2026-09-01', peso: 82.4, cintura: 90 };
   assert.equal(R.resumoAvaliacao(a, null).tipo, 'avPrimeira');

@@ -40,9 +40,17 @@ const TREINO = [
   ['O que é o botão Conferir', '<p>O exercício veio do cadastro antigo e algo não ficou claro, como "14/14", que pode ser cada lado ou cada halter. Abra, confira e salve.</p>'],
 ];
 
+const AVALIACAO = [
+  ['Percentual de gordura', `<p>O app calcula pelo protocolo de <b>Faulkner</b>. Ele usa 4 dobras de pele, em milímetros: subescapular, tricipital, abdominal e supra-ilíaca. O resultado é uma estimativa.</p>
+    <p><b>A sua avaliação usa outro protocolo?</b> Pollock e bioimpedância, por exemplo, dão valores diferentes. Digite o percentual que veio nela por cima do calculado: o app passa a usar o seu número.</p>
+    <p><b>Use sempre o mesmo protocolo</b>, de preferência com o mesmo avaliador. Trocar pode parecer ganho ou perda de gordura que não aconteceu.</p>
+    <p>Ao abrir uma avaliação, o app mostra se o percentual foi calculado ou digitado.</p>`],
+];
+
 const lista = topicos => topicos.map(([titulo, html]) => `<details class="topico"><summary>${titulo}</summary><div>${html}</div></details>`).join('');
 
 export const ajudaCadastro = () => lista(CADASTRO);
 export const ajudaCompleta = () => `
   <h2 class="grupo">Cadastrar o treino</h2>${lista(CADASTRO)}
-  <h2 class="grupo">Treinar e evoluir</h2>${lista(TREINO)}`;
+  <h2 class="grupo">Treinar e evoluir</h2>${lista(TREINO)}
+  <h2 class="grupo">Avaliação física</h2>${lista(AVALIACAO)}`;

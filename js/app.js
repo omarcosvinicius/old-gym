@@ -965,16 +965,18 @@ function telaAvaliacao() {
   const ant = L.avaliacaoAnterior(estado, av.id);
   let html = '';
   let secao = '';
+  const origem = R.origemPercentual(av);
+  const fechar = () => `</tbody></table>${secao === 'Composição corporal' && origem ? `<p class="suave">${origem}</p>` : ''}`;
   for (const l of L.linhasComparacao(av, ant)) {
     if (l.secao !== secao) {
-      if (secao) html += '</tbody></table>';
+      if (secao) html += fechar();
       secao = l.secao;
       html += `<h3 class="grupo">${secao}</h3><table class="comparacao"><thead><tr><th></th><th>Atual</th>${ant ? '<th>Anterior</th><th>Dif.</th>' : ''}</tr></thead><tbody>`;
     }
     html += `<tr><td>${l.rotulo}</td><td>${fmt(l.atual, l.unidade)}</td>${
       ant ? `<td>${fmt(l.anterior, l.unidade)}</td><td>${fmtDif(l.diferenca)}</td>` : ''}</tr>`;
   }
-  html += '</tbody></table>';
+  if (secao) html += fechar();
   const resumo = R.resumoAvaliacao(av, ant);
 
   return `
