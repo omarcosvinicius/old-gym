@@ -1,7 +1,7 @@
 // Guarda o app no aparelho para funcionar sem internet.
 // Abre sempre pela cópia guardada (rápido na academia) e busca a versão nova
 // em segundo plano: uma atualização publicada aparece na próxima abertura.
-const CACHE = 'meu-treino-v5';
+const CACHE = 'meu-treino-v6';
 const ARQUIVOS = [
   './', './index.html', './manifest.webmanifest', './css/estilo.css', './css/abertura.css',
   './js/app.js', './js/logica.js', './js/nuvem.js', './js/cripto.js', './js/conta.js', './js/config.js',

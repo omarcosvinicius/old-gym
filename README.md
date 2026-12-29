@@ -5,7 +5,7 @@
 <p align="center">Seu caderno de treino no celular: fichas, cargas, calendário e avaliação física.<br>
 Funciona sem internet, sem anúncios e com os dados criptografados.</p>
 
-<p align="center"><strong>Versão 2.0.0</strong> · Android, iPhone e computador<br>
+<p align="center"><strong>Versão 2.1.0</strong> · Android, iPhone e computador<br>
 <a href="https://omarcosvinicius.github.io/old-academy/"><strong>Abrir o app</strong></a></p>
 
 ## Telas
@@ -17,7 +17,7 @@ Funciona sem internet, sem anúncios e com os dados criptografados.</p>
 <img src="docs/telas/avaliacao.webp" width="200" alt="Resultado da avaliação física">
 </p>
 <p align="center">
-<img src="docs/telas/inicio.webp" width="200" alt="Tela inicial: entrar ou continuar sem conta">
+<img src="docs/telas/inicio.webp" width="200" alt="Tela inicial: entrar ou fazer o primeiro acesso">
 <img src="docs/telas/instalar.webp" width="200" alt="Passo a passo para instalar no celular">
 </p>
 
@@ -30,10 +30,10 @@ As imagens usam dados inventados.
 - **Evolução das cargas:** cada treino guarda a carga usada, com gráfico por exercício.
 - **Calendário com resumo:** mostra os treinos do mês, a sua meta semanal e uma mensagem sobre o seu rendimento.
 - **Avaliação física:** calcula o % de gordura (protocolo de Faulkner), compara com a avaliação anterior e explica o que mudou.
-- **Com ou sem conta:** use só no aparelho ou sincronize com a nuvem. Sem internet, tudo continua funcionando.
-- **Backup:** exporta e importa um arquivo, criptografado quando há conta.
+- **Só para pessoas cadastradas:** é preciso entrar com e-mail e senha. Depois disso, tudo continua funcionando sem internet e sincroniza quando ela volta.
+- **Backup:** exporta e importa um arquivo criptografado.
 
-As contas são criadas pelo desenvolvedor, que envia uma senha provisória. Para usar sem conta, basta abrir o app.
+As contas são criadas pelo desenvolvedor, que envia uma senha provisória para o primeiro acesso.
 
 ## Instalar no celular
 
@@ -55,6 +55,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 
 ## Versões
 
+- **2.1.0** (dezembro de 2026): o app passa a ser só para quem tem e-mail e senha cadastrados. Quem usava sem conta não perde nada: os treinos vão para a conta ao entrar.
 - **2.0.0** (dezembro de 2026): visual dourado novo, tela inicial, guia de instalação, conclusão por exercício, pular exercício, meta semanal, resumo do mês e resultado da avaliação.
 - **1.0.0** (dezembro de 2026): fichas, modo treino, calendário, avaliações, gráficos, conta com criptografia e tela de abertura.
 

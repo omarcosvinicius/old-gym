@@ -10,7 +10,6 @@ import { SUPABASE_URL, SUPABASE_CHAVE } from './config.js';
 
 const CHAVE = 'meu-treino-dados';
 const CHAVE_ANDAMENTO = 'meu-treino-andamento'; // treino em curso: fica só neste aparelho
-const CHAVE_OFFLINE = 'meu-treino-offline'; // a pessoa escolheu usar sem conta
 const ABAS = ['treinos', 'calendario', 'avaliacoes', 'dados'];
 
 const hoje = new Date();
@@ -91,7 +90,7 @@ const sinc = cliente && criarSincronizador({
   escolher: perguntarConflito,
   avisar: (tipo, texto = '') => {
     situacao = { tipo, texto };
-    if (ui.aba === 'dados') render();
+    if (ui.aba === 'dados' || telaInicial()) render(); // acesso recusado: volta para a tela de entrar
   },
 });
 
@@ -246,7 +245,6 @@ async function sairDaConta() {
   sinc.esquecer();
   localStorage.removeItem(CHAVE);
   localStorage.removeItem(CHAVE + '-copia-com-erro');
-  localStorage.removeItem(CHAVE_OFFLINE);
   encerrarAndamento();
   estado = L.estadoInicial();
   ui.avaliacao = null;
@@ -837,23 +835,33 @@ function formAvaliacao(av) {
   });
 }
 
-// --- Tela inicial: entrar ou usar sem conta ---
-// Só para quem nunca entrou nem escolheu usar sem conta. Nunca interrompe um treino em andamento.
+// --- Tela inicial: só entra quem tem conta ---
+// Sem internet, quem já entrou continua usando: a sessão só sai do aparelho se a pessoa sair ou a nuvem recusar.
+// Nunca interrompe um treino em andamento: a tela aparece quando ele terminar.
 function telaInicial() {
-  return Boolean(cliente) && !cliente.sessao() && !sinc.estado().usuario && !andamento && !localStorage.getItem(CHAVE_OFFLINE);
+  return Boolean(cliente) && !cliente.sessao() && !andamento;
 }
 
 const rodape = `<p class="rodape">Old Academy, versão ${L.VERSAO_APP}<br>Criado por Marcos Vinícius Baeta de Mello</p>`;
 
 function telaBoasVindas() {
+  const { usuario } = sinc.estado(); // dono dos dados deste aparelho, se o acesso dele terminou
+  const temDados = L.temConteudo(estado);
   return `
-    <h1>Bem-vindo ao Old Academy</h1>
-    <p>Entre na sua conta para guardar os treinos na nuvem, criptografados, ou use sem conta, só neste aparelho.</p>
+    <h1>${usuario ? 'Entre de novo' : 'Bem-vindo ao Old Academy'}</h1>
+    <p>${usuario ? 'Seu acesso expirou. Os dados continuam neste aparelho e voltam a sincronizar quando você entrar.'
+      : 'Entre com o seu e-mail e a sua senha. Os treinos ficam guardados na nuvem, criptografados.'}</p>
     <button class="botao" data-acao="entrar">Entrar</button>
-    <button class="botao vazado" data-acao="primeiro-acesso">Criar minha conta</button>
-    <button class="botao vazado" data-acao="usar-offline">Continuar sem conta</button>
-    <p class="suave nota">Para criar a conta, você precisa da senha provisória enviada pelo criador do app. Sem conta, dá para entrar depois, na aba Conta.</p>
+    ${usuario ? '' : `<button class="botao vazado" data-acao="primeiro-acesso">Primeiro acesso</button>
+    <p class="suave nota">O app é só para pessoas cadastradas. No primeiro acesso, use a senha provisória enviada pelo criador do app.</p>`}
+    ${temDados ? `<section class="secao">
+      <h2>Dados neste aparelho</h2>
+      <p>${usuario ? '' : 'Os treinos que você já registrou estão guardados aqui e vão para a sua conta quando você entrar. '}Hoje: ${L.resumoDados(estado)}.</p>
+      <button class="botao vazado" data-acao="exportar">Exportar backup</button>
+      <p class="suave">O arquivo sai sem criptografia.</p>
+    </section>` : ''}
     <section class="secao"><button class="botao vazado" data-acao="instalar">Instalar no celular</button></section>
+    ${usuario ? '<section class="secao"><button class="botao perigo" data-acao="sair">Sair e apagar deste aparelho</button></section>' : ''}
     ${rodape}`;
 }
 
@@ -863,8 +871,8 @@ const PASSOS = {
     'Toque em <strong>Compartilhar</strong> (quadrado com seta para cima). Se não aparecer, toque antes em <strong>•••</strong>.',
     'Role a lista e toque em <strong>Adicionar à Tela de Início</strong>.',
     'Toque em <strong>Adicionar</strong>.',
-    'Abra o Old Academy pelo ícone novo e só então entre na conta ou comece a usar.'],
-  nota: 'No iPhone, o app instalado não recebe o que foi digitado no Safari sem conta. Por isso, instale primeiro.' },
+    'Abra o Old Academy pelo ícone novo e só então entre na conta.'],
+  nota: 'No iPhone, o app instalado não aproveita o login feito no Safari. Por isso, instale primeiro.' },
   android: { nome: 'Android', passos: [
     'Abra esta página no <strong>Chrome</strong>.',
     'Toque no menu <strong>⋮</strong>, no canto de cima.',
@@ -1116,10 +1124,6 @@ document.addEventListener('click', async e => {
       }
       break;
     case 'exportar': exportar(); break;
-    case 'usar-offline':
-      try { localStorage.setItem(CHAVE_OFFLINE, 'sim'); } catch { /* sem espaço: pergunta de novo na próxima vez */ }
-      trocarAba('treinos');
-      break;
     case 'instalar': janelaInstalar(id); break;
     case 'entrar': formEntrar(); break;
     case 'primeiro-acesso': formPrimeiroAcesso(); break;
@@ -1168,6 +1172,7 @@ document.addEventListener('pointerover', e => {
 });
 
 // ---------- Início ----------
+localStorage.removeItem('meu-treino-offline'); // até a 2.0.0 dava para usar sem conta
 const abaInicial = location.hash.slice(1);
 if (ABAS.includes(abaInicial)) ui.aba = abaInicial;
 $('#tempo-descanso').innerHTML = L.DESCANSOS.map(s =>

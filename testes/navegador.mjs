@@ -49,7 +49,14 @@ export async function esperarApp(ch,js){
 for(const ate=Date.now()+20000;!await js("return location.protocol==='http:'&&!!document.querySelector('#conteudo')?.children.length").catch(()=>false);await dorme(100))if(Date.now()>ate){ch.kill();throw Error('o app não abriu no Chrome')}
 }
 
-export async function abrirApp(porta){
+// Primeiro acesso na nuvem simulada, sem passar pelas telas. Vale depois de recarregar a página.
+export const CONTA={email:'eu@teste.invalid',senha:'cavalo bateria grampo'};
+export const entrarNaConta=js=>js(`const [N,K,C]=await Promise.all(['nuvem','conta','config'].map(m=>import('./js/'+m+'.js')));
+ const cliente=N.criarCliente({url:C.SUPABASE_URL,chave:C.SUPABASE_CHAVE,armazem:localStorage});
+ await K.criarConta({cliente,cofre:K.criarCofre()}).primeiroAcesso('${CONTA.email}','certa','${CONTA.senha}')`);
+
+// logado: false = para na tela de entrar, como quem abre o app pela primeira vez.
+export async function abrirApp(porta,{logado=true}={}){
 const S=R+'previa';mkdirSync(S,{recursive:true});
 const {srv}=await servir(porta);
 const {ch,cmd,js,erros}=await abrirChrome(porta+2,['--headless=new','--window-size=500,900',`http://localhost:${porta}/`]);
@@ -61,7 +68,8 @@ const clic=a=>js(`document.querySelector('${a}').click()`), aba=a=>clic(`[data-a
 
 // Só começa com o app aberto: com dois testes juntos, o Chrome demora mais para carregar.
 await esperarApp(ch,js);
-const inicio=await js(`const c=document.querySelector('#conteudo').innerText;localStorage.setItem('meu-treino-offline','sim');return c`); // os testes seguem como quem usa sem conta
+const inicio=await js(`return document.querySelector('#conteudo').innerText`);
+if(logado)await entrarNaConta(js);
 // Recarrega e espera o app novo ficar pronto, em vez de confiar em um tempo fixo; depois aguarda mais "ms".
 const recarrega=async(ms=0)=>{await js('window.paginaVelha=true');await cmd('Page.reload');
  for(const ate=Date.now()+20000;!await js("return !window.paginaVelha&&document.readyState==='complete'&&!!document.querySelector('#conteudo')?.children.length").catch(()=>false);await dorme(30))if(Date.now()>ate)throw Error('o app não abriu de novo');

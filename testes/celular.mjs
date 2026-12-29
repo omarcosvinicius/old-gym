@@ -1,7 +1,7 @@
 // Abre o app em uma janela do tamanho de um celular, com nuvem simulada e dados de exemplo: npm run celular
 // Nada chega ao Supabase real, e tudo é apagado ao fechar a janela.
 import { rmSync } from 'node:fs';
-import { servir, abrirChrome, esperarApp } from './navegador.mjs';
+import { servir, abrirChrome, esperarApp, entrarNaConta, CONTA } from './navegador.mjs';
 import { estadoExemplo } from './exemplo.mjs';
 
 const PORTA = 5590, LARGURA = 393, ALTURA = 852;
@@ -39,14 +39,15 @@ await cmd('Emulation.setTouchEmulationEnabled', { enabled: true });
 await cmd('Emulation.setEmitTouchEventsForMouse', { enabled: true, configuration: 'mobile' }); // o mouse vira dedo
 
 await js(`localStorage.setItem('meu-treino-dados', ${JSON.stringify(JSON.stringify(estadoExemplo()))})`);
+await entrarNaConta(js); // o app é só para quem tem conta
 await cmd('Page.reload');
 
 console.log(`
 Old Academy aberto em tamanho de celular (${LARGURA} x ${ALTURA}), com dados de exemplo e nuvem simulada.
 
   Alterou o código?  Salve e aperte F5 na janela do app.
-  Testar a conta:    Conta > Primeiro acesso
-                     e-mail eu@teste.invalid, senha provisória "certa", e invente uma senha nova.
+  Ver a tela de entrar:  Conta > Sair e apagar deste aparelho.
+                     Para voltar: e-mail ${CONTA.email}, senha "${CONTA.senha}".
                      Não use a sua senha verdadeira.
   Encerrar:          feche a janela do app. Os dados do teste são apagados.
 `);
