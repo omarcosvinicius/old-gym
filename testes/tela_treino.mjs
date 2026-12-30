@@ -49,6 +49,13 @@ try{
  ok('não conclui com exercício por fazer',await js(`return document.querySelector('[data-acao=concluir-treino]').disabled`));
  const cargaHoje=v=>js(`const i=document.querySelector('[data-carga]');i.value='${v}';i.dispatchEvent(new Event('change',{bubbles:true}))`);
  await cargaHoje('abc');ok('carga inválida avisa e volta',(await aviso()).includes('Não entendi a carga')&&await js(`return document.querySelector('[data-carga]').value==='22'`));await naVez('aviso-nao');
+ // Digitação de verdade, com o cursor ainda no campo (sem simular o "change"): o celular pode fechar o app nessa hora.
+ const digita=async v=>{await js(`const i=document.querySelector('[data-carga]');i.focus();i.select()`);await cmd('Input.insertText',{text:v})};
+ const cargaGuardada=()=>js(`return Object.values(JSON.parse(localStorage.getItem('meu-treino-andamento')).hoje)[0]?.[0].cargas[0]`);
+ await digita('23,5');ok('carga guardada enquanto digita',await cargaGuardada()===23.5);
+ await digita('23,');ok('número incompleto não apaga a carga',await cargaGuardada()===23.5);await digita('23,5');
+ await recarrega(600);ok('fechar o app com o cursor no campo não perde a carga',await js(`return document.querySelector('[data-carga]').value==='23,5'`));
+ await digita('250');await digita('2500');await js(`document.activeElement.blur()`);ok('carga grande demais volta para a última aceita',(await aviso()).includes('Não entendi a carga')&&await cargaGuardada()===23.5&&await js(`return document.querySelector('[data-carga]').value==='23,5'`));await naVez('aviso-nao');
  await cargaHoje('24');ok('mudança de hoje fica marcada',await js(`return !!document.querySelector('.carga-hoje.mudou')`));
  await clic('[data-acao=mudar-serie][data-serie="1"]');await clic('[data-passo="1"]');await foto('t5-serie');await js(`document.querySelector('#form-serie').requestSubmit()`);ok('muda a repetição de uma série',await js(`return document.querySelector('.serie.mudou').textContent==='9'`));await foto('t5-treinando');
  await naVez('concluir-exercicio');ok('um toque conclui o exercício, sem abrir descanso',(await texto()).includes('1 de 2 exercícios concluídos')&&!await visivel());
@@ -70,12 +77,29 @@ try{
  await js(`document.querySelector('.feito [data-acao=refazer-exercicio]').click()`);await naVez('pular-exercicio');ok('só pulados não valem treino',(await texto()).includes('Conclua pelo menos 1')&&await js(`return document.querySelector('[data-acao=concluir-treino]').disabled`));
  await naVez('refazer-exercicio');ok('"Fazer agora" desfaz o pulo',(await texto()).includes('1 pulado, 1 por fazer'));await naVez('concluir-exercicio');
  const hoje=await js(`return (await import('./js/logica.js')).dataISO(new Date())`);
- await naVez('concluir-treino');await dorme(200);await foto('t2-concluido');const jan=await js(`return document.querySelector('#modal').innerText`);ok('avisa que concluiu e pergunta da ficha',jan.includes('Treino A concluído!')&&jan.includes('Nesta semana: 1 de 3')&&jan.includes('de 22 kg para 24 kg'));ok('ficha ainda não mudou',(await dados()).treinos[0].exercicios[0].grupos[0].cargas[0]===22);await js(`document.querySelector('#form-atualizar').requestSubmit()`);ok('atualizar muda a ficha',(await dados()).treinos[0].exercicios[0].grupos[0].cargas[0]===24);
+ await naVez('concluir-treino');await dorme(200);await foto('t2-concluido');const jan=await js(`return document.querySelector('#modal').innerText`);ok('avisa que concluiu e pergunta da ficha',jan.includes('Treino A concluído!')&&jan.includes('Nesta semana: 1 de 3')&&jan.includes('de 22 kg para 24 kg'));ok('ficha ainda não mudou',(await dados()).treinos[0].exercicios[0].grupos[0].cargas[0]===22);
+ await js(`document.querySelector('#modal').click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);ok('tocar fora não fecha a pergunta',await js(`return !!document.querySelector('#form-atualizar')`));
+ await recarrega(400);ok('app fechado antes da resposta: pergunta de novo',await js(`return document.querySelector('#modal').innerText.includes('de 22 kg para 24 kg')`));
+ await js(`document.querySelector('#form-atualizar').requestSubmit()`);ok('atualizar muda a ficha',(await dados()).treinos[0].exercicios[0].grupos[0].cargas[0]===24);
  const d=await dados();
  ok('marca o dia no calendário',d.registros[hoje]==='A');ok('guarda a carga usada e o pulado',d.treinos[0].exercicios[0].historico.at(-1).grupos[0].cargas[0]===24&&d.treinos[0].exercicios[0].historico.at(-1).grupos[0].feitas.join()==='8,9'&&d.treinos[0].exercicios[1].historico.at(-1).pulado===true);
  ok('limpa o andamento',await js(`return localStorage.getItem('meu-treino-andamento')===null`));
  await naVez('evolucao');ok('evolução com frase e gráfico',await js(`return document.querySelectorAll('#modal [data-ponto]').length===3&&document.querySelector('#modal').innerText.includes('Evoluiu nas séries de 8 a 12')`));await foto('t2-cargas');await naVez('fechar-modal');
  await js(`document.querySelectorAll('[data-acao=evolucao]')[1].click()`);ok('histórico mostra "pulado"',await js(`return document.querySelector('.historico').innerText.includes('pulado')`));await naVez('fechar-modal');
+ // Duas cópias do app abertas: a que estava parada não pode apagar a carga nem deixar de perguntar
+ await recarrega(300);ok('respondida, a pergunta não volta',await js(`return document.querySelector('#modal').hidden`));
+ await naVez('iniciar-treino');
+ const {targetId}=await cmd('Target.createTarget',{url:await js(`return location.origin+'/'`),background:true});
+ const aba2=new WebSocket((await(await fetch('http://127.0.0.1:5492/json')).json()).find(x=>x.id===targetId).webSocketDebuggerUrl);await new Promise(o=>aba2.onopen=o);
+ let n2=0;const copia=x=>new Promise((o,erro)=>{const id=++n2,t=setTimeout(()=>erro(Error('a segunda aba não respondeu')),15000);
+  const le=m=>{const r=JSON.parse(m.data);if(r.id!==id)return;clearTimeout(t);aba2.removeEventListener('message',le);o(r.result?.result?.value)};aba2.addEventListener('message',le);
+  aba2.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression:`(()=>{const d=document;${x}})()`,returnByValue:true}}))});
+ for(let i=0;i<100&&!await copia(`return !!d.querySelector('[data-carga]')`);i++)await dorme(100);
+ await cargaHoje('20');await naVez('concluir-exercicio');
+ await copia(`Object.defineProperty(d,'visibilityState',{configurable:true,value:'visible'});d.dispatchEvent(new Event('visibilitychange',{bubbles:true}));d.querySelector('[data-acao=concluir-exercicio]').click();d.querySelector('[data-acao=concluir-treino]').click();const s=d.querySelector('#aviso [data-acao=aviso-sim]');s?.click()`);await dorme(200);
+ ok('a outra cópia mantém a carga e pergunta, com a menor desmarcada',await copia(`const c=d.querySelector('#form-atualizar input');return !!c&&!c.checked&&d.querySelector('#modal').innerText.includes('de 24 kg para 20 kg (menor)')`));
+ await copia(`d.querySelector('[data-acao=so-hoje]').click()`);const dc=(await dados()).treinos[0].exercicios[0];ok('"Só hoje" mantém a ficha e guarda o histórico',dc.grupos[0].cargas[0]===24&&dc.historico.at(-1).grupos[0].cargas[0]===20);
+ aba2.close();await cmd('Target.closeTarget',{targetId});await recarrega(300);
  // Outro treino no mesmo dia pergunta antes de trocar
  await js(`const d=JSON.parse(localStorage.getItem('meu-treino-dados'));d.registros['${hoje}']='B';localStorage.setItem('meu-treino-dados',JSON.stringify(d))`);await recarrega(300);
  await naVez('iniciar-treino');await naVez('concluir-exercicio');await naVez('concluir-exercicio');await naVez('concluir-treino');await dorme(100);ok('dia já marcado: pergunta',(await aviso()).includes('Trocar para o treino A?'));

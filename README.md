@@ -59,6 +59,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 
 ## Versões
 
+- **3.3.1** (dezembro de 2026): a carga digitada durante o treino é guardada na hora e não se perde quando o app está aberto duas vezes no celular; no fim, o app pergunta se a ficha muda também quando a carga foi menor.
 - **3.3.0** (dezembro de 2026): avatar opcional na aba Avaliações, montado no aparelho, com rosto, cabelo, barba e cores à escolha.
 - **3.2.0** (dezembro de 2026): dicas de treino calculadas no aparelho, que dá para desligar, e exclusão da própria conta.
 - **3.1.2** (dezembro de 2026): a avaliação mostra se o % de gordura foi calculado ou digitado, e a Ajuda explica o protocolo usado.

@@ -15,17 +15,19 @@ import { SUPABASE_URL, SUPABASE_CHAVE } from './config.js';
 
 const CHAVE = 'meu-treino-dados';
 const CHAVE_ANDAMENTO = 'meu-treino-andamento'; // treino em curso: fica só neste aparelho
+const CHAVE_PERGUNTA = 'meu-treino-pergunta'; // { treino, data } com "Atualizar a ficha?" ainda sem resposta
 const ABAS = ['treinos', 'calendario', 'avaliacoes', 'dados'];
 
 const hoje = new Date();
 const ui = { aba: 'treinos', treino: 'A', ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, avaliacao: null, medida: 'peso', treinando: false, ajuda: false,
   avatar: null }; // avatar: edição aberta, { escolhas, categoria }; só vai para os dados ao salvar
+const visto = {}; // último texto lido ou gravado de cada chave, ver relerAparelho()
 let estado = carregar();
 let andamento = carregarAndamento();
 
 // ---------- Guardar no aparelho ----------
 function carregar() {
-  const texto = localStorage.getItem(CHAVE);
+  const texto = visto[CHAVE] = localStorage.getItem(CHAVE);
   if (!texto) return L.estadoInicial();
   try {
     return L.normalizarEstado(JSON.parse(texto));
@@ -37,7 +39,9 @@ function carregar() {
 
 function guardarNoAparelho() {
   try {
-    localStorage.setItem(CHAVE, JSON.stringify(estado));
+    const texto = JSON.stringify(estado);
+    localStorage.setItem(CHAVE, texto);
+    visto[CHAVE] = texto;
   } catch {
     avisar('Não foi possível salvar no aparelho', 'Faça um backup agora, na aba Conta.');
   }
@@ -53,7 +57,8 @@ function salvar() {
 
 function carregarAndamento() {
   try {
-    return L.normalizarAndamento(JSON.parse(localStorage.getItem(CHAVE_ANDAMENTO)), estado);
+    visto[CHAVE_ANDAMENTO] = localStorage.getItem(CHAVE_ANDAMENTO);
+    return L.normalizarAndamento(JSON.parse(visto[CHAVE_ANDAMENTO]), estado);
   } catch {
     return null;
   }
@@ -62,9 +67,26 @@ function carregarAndamento() {
 function guardarAndamento(novo) {
   andamento = novo;
   try {
-    if (novo) localStorage.setItem(CHAVE_ANDAMENTO, JSON.stringify(novo));
+    const texto = novo && JSON.stringify(novo);
+    if (novo) localStorage.setItem(CHAVE_ANDAMENTO, texto);
     else localStorage.removeItem(CHAVE_ANDAMENTO);
+    visto[CHAVE_ANDAMENTO] = texto;
   } catch { /* sem espaço: o treino segue, só não sobrevive a fechar o app */ }
+}
+
+// O celular pode ter o app aberto duas vezes (ícone, navegador ou notificação). A cópia que estava parada
+// relê o aparelho antes de continuar; senão, gravaria os dados antigos por cima dos novos.
+function relerAparelho() {
+  if ([CHAVE, CHAVE_ANDAMENTO].every(c => localStorage.getItem(c) === visto[c])) return;
+  const fim = andamento?.fim;
+  estado = carregar();
+  andamento = carregarAndamento();
+  if (!andamento) ui.treinando = false;
+  if (andamento?.fim !== fim) {
+    if (andamento?.fim) descanso.iniciar(andamento.fim);
+    else descanso.parar();
+  }
+  render();
 }
 
 // ---------- Nuvem ----------
@@ -102,6 +124,7 @@ const sinc = cliente && criarSincronizador({
 
 function sincronizar() {
   clearTimeout(esperaEnvio);
+  relerAparelho();
   if (!ocupado && cliente?.sessao()) return sinc.sincronizar();
 }
 
@@ -256,6 +279,7 @@ async function limparAparelho() {
   sinc.esquecer();
   localStorage.removeItem(CHAVE);
   localStorage.removeItem(CHAVE + '-copia-com-erro');
+  localStorage.removeItem(CHAVE_PERGUNTA);
   encerrarAndamento();
   estado = L.estadoInicial();
   ui.avaliacao = ui.avatar = null;
@@ -563,6 +587,18 @@ function mudarHoje(ex, grupo, mudanca) {
   bloqueio.atualizar();
 }
 
+// Guarda a carga a cada número digitado: o celular pode fechar o app com o cursor ainda no campo.
+// Campo vazio ou número incompleto espera o "change", que confere e avisa.
+document.addEventListener('input', e => {
+  const { carga, grupo } = e.target.dataset;
+  const ex = carga && e.target.value.trim() && exercicioDeHoje(carga);
+  if (!ex) return;
+  try {
+    L.ajustarHoje(andamento, ex, Number(grupo), { cargas: [lerCarga(e.target.value)] });
+    guardarAndamento(andamento);
+  } catch { /* ainda digitando */ }
+});
+
 // Repetições (ou tempo) de uma série, só no treino de hoje.
 function janelaSerie(id, grupo, serie) {
   const ex = exercicioDeHoje(id);
@@ -714,6 +750,8 @@ function mudarSituacao(id, nova) {
 const bloqueio = criarBloqueio({
   atual: () => ({ estado, andamento }),
   marcar(ids) {
+    relerAparelho();
+    if (!andamento) return;
     for (const id of ids) if (exercicioDeHoje(id) && !andamento.situacao[id]) L.definirSituacao(andamento, id, 'feito');
     guardarAndamento(andamento);
     render();
@@ -731,29 +769,46 @@ async function concluirTreino() {
   if (marcado && marcado !== treino && !await confirmar(`Trocar para o treino ${treino}?`,
     `O dia ${L.dataBR(data)} já está marcado com o treino ${marcado}.`, 'Trocar')) return;
   if (andamento?.treino !== treino) return;
-  const acima = L.concluirAndamento(estado, andamento);
+  const mudancas = L.concluirAndamento(estado, andamento);
+  if (mudancas.length) localStorage.setItem(CHAVE_PERGUNTA, JSON.stringify({ treino, data }));
+  else localStorage.removeItem(CHAVE_PERGUNTA);
   encerrarAndamento();
   salvar();
   render();
   window.scrollTo(0, 0);
-  const semana = `Marcado no calendário. Nesta semana: ${R.treinosDaSemana(estado, data)} de ${estado.meta}.`;
-  if (acima.length) perguntarFicha(treino, acima, semana);
-  else avisar(`Treino ${treino} concluído!`, semana);
+  if (mudancas.length) perguntarFicha(treino, data, mudancas);
+  else avisar(`Treino ${treino} concluído!`, fraseSemana(data));
 }
 
-// Fez mais do que o planejado: a pessoa escolhe o que passa a valer na ficha. Fechar = só hoje.
-function perguntarFicha(treino, acima, semana) {
+const fraseSemana = data => `Marcado no calendário. Nesta semana: ${R.treinosDaSemana(estado, data)} de ${estado.meta}.`;
+
+// O celular fechou o app antes da resposta: pergunta de novo ao abrir.
+function retomarPergunta() {
+  if (telaInicial()) return;
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(CHAVE_PERGUNTA)); } catch { /* texto estragado: descarta */ }
+  const mudancas = p ? L.mudancasDoDia(estado, p.treino, p.data) : [];
+  if (mudancas.length) perguntarFicha(p.treino, p.data, mudancas);
+  else localStorage.removeItem(CHAVE_PERGUNTA);
+}
+
+// Fez diferente do planejado: a pessoa escolhe o que passa a valer na ficha. Carga menor vem desmarcada.
+function perguntarFicha(treino, data, mudancas) {
   const valor = v => (v.cargas ? S.textoCarga(v.cargas) || 'sem carga' : S.formatarTempo(v.segundos));
   abrirModal(`
     <h2>Treino ${treino} concluído!</h2>
-    <p>${semana}</p>
+    <p>${fraseSemana(data)}</p>
     <form id="form-atualizar">
       <h3 class="grupo">Atualizar a ficha?</h3>
-      <p class="suave">Você fez mais do que o planejado:</p>
-      ${acima.map((a, i) => `<label class="marcar"><input type="checkbox" name="m${i}" checked><span><strong>${esc(a.nome)}</strong><br>${S.nomeDoAlvo(a.alvo)}: de ${valor(a.de)} para ${valor(a.para)}</span></label>`).join('')}
-      <div class="botoes"><button type="button" class="botao vazado" data-acao="fechar-modal">Só hoje</button><button type="submit" class="botao">Atualizar</button></div>
+      <p class="suave">Você fez diferente do planejado. Marque o que passa a valer:</p>
+      ${mudancas.map((a, i) => `<label class="marcar"><input type="checkbox" name="m${i}" ${a.menor ? '' : 'checked'}><span><strong>${esc(a.nome)}</strong><br>${S.nomeDoAlvo(a.alvo)}: de ${valor(a.de)} para ${valor(a.para)}${a.menor ? ' (menor)' : ''}</span></label>`).join('')}
+      <div class="botoes"><button type="button" class="botao vazado" data-acao="so-hoje">Só hoje</button><button type="submit" class="botao">Atualizar</button></div>
     </form>`);
-  aoSalvar('#form-atualizar', d => L.atualizarFicha(estado, treino, acima.filter((_, i) => d[`m${i}`])));
+  $('#modal').dataset.fixo = 'sim'; // tocar fora não fecha: precisa responder
+  aoSalvar('#form-atualizar', d => {
+    L.atualizarFicha(estado, treino, mudancas.filter((_, i) => d[`m${i}`]));
+    localStorage.removeItem(CHAVE_PERGUNTA);
+  });
 }
 
 // --- Gráficos ---
@@ -1426,6 +1481,7 @@ document.addEventListener('click', async e => {
     case 'mais-descanso': if (andamento?.fim) descansarAte(andamento.fim + 15000, duracaoDescanso + 15); break;
     case 'parar-descanso': descanso.parar(); descansarAte(null); break;
     case 'concluir-treino': concluirTreino(); break;
+    case 'so-hoje': localStorage.removeItem(CHAVE_PERGUNTA); fecharModal(); break;
     case 'cancelar-treino':
       if (await confirmar('Cancelar este treino?', 'O que você marcou nele será perdido.', 'Cancelar treino', true, 'Voltar')) {
         encerrarAndamento(); render(); window.scrollTo(0, 0);
@@ -1541,8 +1597,10 @@ document.addEventListener('change', e => {
     const i = Number(grupo);
     try {
       mudarHoje(ex, i, { cargas: [lerCarga(e.target.value)] });
+      e.target.defaultValue = e.target.value; // última carga aceita
     } catch (err) {
-      e.target.value = L.paraCampo(L.valoresDeHoje(andamento, ex)[i]?.cargas[0]);
+      e.target.value = e.target.defaultValue; // desfaz também o que foi guardado durante a digitação
+      mudarHoje(ex, i, { cargas: [lerCarga(e.target.value)] });
       avisar('Não entendi a carga', err.message);
     }
     // Sem redesenhar a tela: o toque que tirou o cursor do campo pode ser no botão "Concluir".
@@ -1574,6 +1632,11 @@ render();
 document.querySelector('#abertura:not([data-ativa])')?.remove();
 if (andamento?.fim) descanso.iniciar(andamento.fim);
 if (estado.avatar) baixarAvatar(estado.avatar);
+retomarPergunta();
+
+// Na fase de captura: relê antes de a sincronização e a notificação usarem os dados.
+window.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') relerAparelho(); }, true);
+window.addEventListener('storage', () => { if (document.visibilityState === 'visible') relerAparelho(); });
 
 sincronizar();
 window.addEventListener('online', sincronizar);

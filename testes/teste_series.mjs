@@ -113,7 +113,13 @@ test('ajuste do dia: registra o que foi feito, não muda a ficha e pergunta só 
   const b = L.iniciarAndamento('A', '2026-12-30');
   L.ajustarHoje(b, ex, 1, { cargas: [20] });
   L.definirSituacao(b, ex.id, 'feito');
-  assert.deepEqual(L.concluirAndamento(e, b), [], 'dia ruim não pergunta nada');
+  assert.deepEqual(L.concluirAndamento(e, b).map(x => [x.para.cargas, x.menor]), [[[20], true]], 'carga menor também pergunta, marcada como menor');
+  assert.deepEqual(L.mudancasDoDia(e, 'A', '2026-12-30').length, 1, 'dá para perguntar de novo depois');
+  assert.deepEqual(L.mudancasDoDia(e, 'Z', '2026-12-30'), []);
+  const c = L.iniciarAndamento('A', '2026-12-31');
+  L.ajustarHoje(c, ex, 1, { cargas: [null] });
+  L.definirSituacao(c, ex.id, 'feito');
+  assert.deepEqual(L.concluirAndamento(e, c), [], 'carga apagada no dia não apaga a da ficha');
   L.editarExercicio(e, 'A', ex.id, { ...ex, grupos: [ex.grupos[0]] });
   assert.deepEqual(L.normalizarAndamento({ ...b, situacao: {} }, e).hoje, {}, 'a ficha mudou: o ajuste antigo não serve');
 });

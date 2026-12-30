@@ -1,7 +1,7 @@
 // Guarda o app no aparelho para funcionar sem internet.
 // Abre sempre pela cópia guardada (rápido na academia) e busca a versão nova
 // em segundo plano: uma atualização publicada aparece na próxima abertura.
-const CACHE = 'meu-treino-v13';
+const CACHE = 'meu-treino-v14';
 const ARQUIVOS = [
   './', './index.html', './manifest.webmanifest', './css/estilo.css', './css/abertura.css',
   './js/app.js', './js/logica.js', './js/series.js', './js/ajuda.js', './js/nuvem.js', './js/cripto.js', './js/conta.js', './js/config.js',
@@ -55,7 +55,7 @@ async function concluirPeloAviso({ treino, data, cartoes }) {
 }
 
 async function abrirApp() {
-  const [pagina] = await self.clients.matchAll({ type: 'window' });
+  const [pagina] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   return pagina ? pagina.focus() : self.clients.openWindow('./');
 }
 

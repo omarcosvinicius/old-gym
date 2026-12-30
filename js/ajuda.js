@@ -31,7 +31,7 @@ const TREINO = [
   ['Exercício na tela de bloqueio', `<p>Em <b>Conta</b>, ligue <b>Treino na tela de bloqueio</b>. Durante o treino, uma notificação mostra o exercício atual e o próximo, na ordem da ficha.</p>
     <p>O botão <b>Concluir</b> da notificação marca o exercício como planejado e passa para o próximo. Para mudar repetição ou carga, abra o app.</p>
     <p><b>No smartwatch:</b> abra o aplicativo do relógio no celular, entre em Notificações e libere o <b>Old Gym</b> na lista de aplicativos. Com o app instalado, é ele que precisa ser liberado, não o Chrome.</p>`],
-  ['Quando a ficha muda', '<p>Se você usou mais carga ou ficou mais tempo do que o planejado, o app pergunta no fim se quer atualizar a ficha. Se fez menos, a ficha continua igual.</p>'],
+  ['Quando a ficha muda', '<p>Se você usou outra carga ou ficou mais tempo do que o planejado, o app pergunta no fim se quer atualizar a ficha. As cargas menores vêm desmarcadas: marque só se quiser baixar a ficha. Em <b>Só hoje</b>, nada muda.</p>'],
   ['Como o app compara a evolução', `<p>Cada grupo é comparado com ele mesmo: séries de 8 com séries de 8.</p>
     <p><b>Evoluiu:</b> subiu a carga ou fez mais repetições com a mesma carga.</p>
     <p><b>Mais carga, menos repetições:</b> o app mostra a troca, sem dizer se foi melhor ou pior.</p>

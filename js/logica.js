@@ -5,7 +5,7 @@ import * as S from './series.js';
 import { limparAvatar } from './avatar.js';
 
 // Versão do app, mostrada na tela Conta. Mudar junto com o package.json.
-export const VERSAO_APP = '3.3.0';
+export const VERSAO_APP = '3.3.1';
 
 // Formato dos dados. Versão 2: treinos D a F, descanso e histórico de cargas. Versão 3: meta semanal e exercícios pulados.
 // Versão 4: séries, repetições e cargas em campos próprios (ver series.js), bi-set e repetições feitas no histórico.
@@ -421,28 +421,40 @@ export function progresso(estado, andamento) {
 }
 
 // Marca o dia no calendário e guarda, em cada exercício, o que foi feito ou que ele foi pulado.
-// Devolve o que passou do planejado, para perguntar se a ficha muda: [{ exId, nome, grupo, alvo, de, para }]
+// Devolve o que saiu diferente da ficha (ver mudancasDoDia).
 export function concluirAndamento(estado, andamento) {
-  const acima = [];
   marcarDia(estado, andamento.data, andamento.treino);
   for (const ex of acharTreino(estado, andamento.treino).exercicios) {
     const s = andamento.situacao[ex.id];
     if (s === 'pulado') registrarPulo(ex, andamento.data);
-    if (s !== 'feito') continue;
-    const valores = valoresDeHoje(andamento, ex);
-    registrarFeito(ex, andamento.data, valores);
+    if (s === 'feito') registrarFeito(ex, andamento.data, valoresDeHoje(andamento, ex));
+  }
+  return mudancasDoDia(estado, andamento.treino, andamento.data);
+}
+
+// O que foi feito no dia com carga diferente da ficha, ou por mais tempo, para perguntar se a ficha muda:
+//   [{ exId, nome, grupo, alvo, de, para, menor }]. menor: alguma carga abaixo da ficha.
+// Lê do histórico: dá para perguntar de novo se o celular fechou o app antes da resposta.
+export function mudancasDoDia(estado, treinoId, data) {
+  const mudancas = [];
+  for (const ex of estado.treinos.find(t => t.id === treinoId)?.exercicios ?? []) {
+    const dia = ex.historico.find(h => h.data === data && h.grupos && h.tipo === ex.tipo);
     const nomes = S.alvos(ex.grupos);
     ex.grupos.forEach((g, i) => {
-      const { cargas, feitas } = valores[i];
+      const feito = dia?.grupos.find(x => x.alvo === nomes[i]);
+      if (!feito) return;
+      const { cargas, feitas = [] } = feito;
       const base = { exId: ex.id, nome: ex.nome, grupo: i, alvo: nomes[i] };
-      if (cargas.some((c, k) => c > (g.cargas[k] ?? 0)) && cargas.every((c, k) => (c ?? 0) >= (g.cargas[k] ?? 0))) {
-        acima.push({ ...base, de: { cargas: g.cargas }, para: { cargas } });
+      // Carga apagada no dia não apaga a da ficha.
+      if (cargas.length === g.cargas.length && cargas.some((c, k) => c !== g.cargas[k]) && !cargas.some((c, k) => c === null && g.cargas[k] !== null)) {
+        mudancas.push({ ...base, de: { cargas: g.cargas }, para: { cargas }, menor: cargas.some((c, k) => c < (g.cargas[k] ?? 0)) });
       }
-      const menor = Math.min(...feitas.filter(f => typeof f === 'number'));
-      if (g.tecnica === 'tempo' && feitas.length && menor > g.segundos) acima.push({ ...base, de: { segundos: g.segundos }, para: { segundos: menor } });
+      if (g.tecnica === 'tempo' && feitas.length && Math.min(...feitas) > g.segundos) {
+        mudancas.push({ ...base, de: { segundos: g.segundos }, para: { segundos: Math.min(...feitas) }, menor: false });
+      }
     });
   }
-  return acima;
+  return mudancas;
 }
 
 // Grava na ficha as mudanças aceitas. Ignora o que não existe mais (os dados podem ter vindo da nuvem no meio).
