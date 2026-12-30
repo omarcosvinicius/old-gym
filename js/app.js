@@ -20,6 +20,7 @@ const ABAS = ['treinos', 'calendario', 'avaliacoes', 'dados'];
 
 const hoje = new Date();
 const ui = { aba: 'treinos', treino: 'A', ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, avaliacao: null, medida: 'peso', treinando: false, ajuda: false,
+  corpo: false,  // tela do avatar de corpo inteiro
   avatar: null }; // avatar: edição aberta, { escolhas, categoria }; só vai para os dados ao salvar
 const visto = {}; // último texto lido ou gravado de cada chave, ver relerAparelho()
 let estado = carregar();
@@ -283,6 +284,7 @@ async function limparAparelho() {
   encerrarAndamento();
   estado = L.estadoInicial();
   ui.avaliacao = ui.avatar = null;
+  ui.corpo = false;
   situacao = { tipo: '', texto: '' };
   render();
   await saida;
@@ -387,11 +389,12 @@ function render() {
   if (!estado.treinos.some(t => t.id === ui.treino)) ui.treino = 'A';
   if (andamento) andamento = L.normalizarAndamento(andamento, estado);
   if (!andamento) ui.treinando = false;
+  if (!estado.avatar) ui.corpo = false;
   manterTelaLigada(ui.treinando);
   const inicio = telaInicial();
   if (inicio) ui.aba = 'dados';
   $('#abas').hidden = inicio;
-  document.body.dataset.tela = ui.aba === 'avaliacoes' && ui.avatar ? 'avatar' : ui.aba; // escolhe a pose do fundo
+  document.body.dataset.tela = ui.aba === 'avaliacoes' && (ui.avatar || ui.corpo) ? 'avatar' : ui.aba; // escolhe a pose do fundo
   document.querySelectorAll('#abas button').forEach(b => {
     const ativa = b.dataset.aba === ui.aba;
     b.classList.toggle('ativa', ativa);
@@ -402,7 +405,7 @@ function render() {
   if (inicio) html = telaBoasVindas();
   else if (ui.aba === 'treinos') html = ui.treinando ? telaTreinando() : telaTreinos();
   else if (ui.aba === 'calendario') html = telaCalendario();
-  else if (ui.aba === 'avaliacoes') html = ui.avatar ? telaAvatar() : ui.avaliacao ? telaAvaliacao() : telaAvaliacoes();
+  else if (ui.aba === 'avaliacoes') html = ui.avatar ? telaAvatar() : ui.corpo ? telaCorpo() : ui.avaliacao ? telaAvaliacao() : telaAvaliacoes();
   else html = ui.ajuda ? telaAjuda() : telaDados();
   $('#conteudo').innerHTML = html;
   desenharAvatares();
@@ -414,6 +417,7 @@ function trocarAba(aba) {
   if (!ABAS.includes(aba)) return;
   ui.aba = aba;
   ui.avaliacao = null;
+  ui.corpo = false;
   ui.ajuda = false;
   history.replaceState(null, '', '#' + aba);
   render();
@@ -1024,7 +1028,7 @@ function telaAvaliacoes() {
   }).join('');
   return `
     ${estado.avatar
-      ? '<div class="linha"><h1>Avaliações</h1><button class="meu-avatar" data-acao="editar-avatar" aria-label="Editar meu avatar"><canvas data-avatar></canvas></button></div>'
+      ? '<div class="linha"><h1>Avaliações</h1><button class="meu-avatar" data-acao="ver-avatar" aria-label="Ver meu avatar"><canvas data-avatar></canvas></button></div>'
       : '<div class="linha"><h1>Avaliações</h1><button class="mini criar-avatar" data-acao="editar-avatar">Criar avatar</button></div>'}
     ${lista.length ? ultimaAvaliacao(lista[0], lista[1]) : '<p class="vazio">Nenhuma avaliação registrada.</p>'}
     <button class="botao" data-acao="nova-avaliacao">Nova avaliação</button>
@@ -1033,8 +1037,24 @@ function telaAvaliacoes() {
 }
 
 // --- Avatar ---
+// Corpo inteiro. Sem os dados da avaliação, o busto: o app não adivinha o corpo.
+function telaCorpo() {
+  const inteiro = L.corpoAtual(estado);
+  return `
+    <h1>Meu avatar</h1>
+    <canvas class="${inteiro ? 'avatar-inteiro' : 'avatar-grande'}" data-avatar="${inteiro ? 'corpo' : ''}" role="img" aria-label="Meu avatar${inteiro ? ' de corpo inteiro' : ''}"></canvas>
+    <p id="avatar-erro" class="erro" role="alert"></p>
+    ${inteiro ? '' : `<p class="suave">${FALTA_CORPO}</p>`}
+    <div class="botoes acoes-avatar">
+      <button class="botao vazado" data-acao="voltar">Voltar</button>
+      <button class="botao" data-acao="editar-avatar">Editar</button>
+    </div>`;
+}
+const FALTA_CORPO = 'O corpo inteiro aparece quando a última avaliação tem peso, altura e percentual de gordura.';
+
 function telaAvatar() {
   const { escolhas, categoria } = ui.avatar;
+  const vestindo = categoria === 'roupa', inteiro = vestindo && L.corpoAtual(estado);
   const opcao = (g, v, [nome, rgb]) => {
     const comum = `data-acao="opcao-avatar" data-id="${g}" data-valor="${v}" aria-pressed="${escolhas[g] === v}"`;
     return rgb ? `<button class="cor" ${comum} aria-label="${nome}"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="rgb(${rgb})"/></svg></button>`
@@ -1042,10 +1062,13 @@ function telaAvatar() {
   };
   return `
     <h1>Meu avatar</h1>
-    <div class="avatar-fixo"><canvas class="avatar-grande" data-avatar role="img" aria-label="Prévia do avatar"></canvas>
+    <div class="avatar-fixo">${inteiro // a bermuda aparece no corpo, e a regata, no busto
+      ? `<div class="avatar-roupas"><canvas class="avatar-vestindo" data-avatar="corpo" role="img" aria-label="Prévia do corpo inteiro"></canvas><canvas data-avatar role="img" aria-label="Prévia do busto"></canvas></div>`
+      : '<canvas class="avatar-grande" data-avatar role="img" aria-label="Prévia do avatar"></canvas>'}
     <div class="categorias">${Object.entries(CATEGORIAS).map(([c, [nome]]) =>
       `<button data-acao="categoria-avatar" data-id="${c}" aria-pressed="${c === categoria}">${nome}</button>`).join('')}</div></div>
     <p id="avatar-erro" class="erro" role="alert"></p>
+    ${vestindo && !inteiro ? `<p class="suave">${FALTA_CORPO} A roupa escolhida fica guardada.</p>` : ''}
     ${CATEGORIAS[categoria][1].map(g => `<h2 class="grupo">${OPCOES[g].titulo}</h2>
       <div class="${OPCOES[g].cores ? 'cores' : 'opcoes'}">${Object.entries(OPCOES[g].itens).map(([v, item]) => opcao(g, v, item)).join('')}</div>`).join('')}
     <div class="botoes acoes-avatar">
@@ -1055,12 +1078,15 @@ function telaAvatar() {
 }
 
 async function desenharAvatares() {
-  const canvas = $('[data-avatar]');
-  if (!canvas) return;
-  const completo = await desenharAvatar(canvas, ui.avatar?.escolhas ?? estado.avatar);
-  if (!canvas.isConnected) return;
-  canvas.classList.toggle('falhou', !completo);
-  if (ui.avatar) $('#avatar-erro').textContent = completo ? '' : 'Não foi possível baixar esta parte do desenho. Confira a internet e toque de novo.';
+  const telas = [...document.querySelectorAll('[data-avatar]')];
+  if (!telas.length) return;
+  const escolhas = ui.avatar?.escolhas ?? estado.avatar, corpo = L.corpoAtual(estado);
+  const feitas = await Promise.all(telas.map(c => desenharAvatar(c, escolhas, c.dataset.avatar ? corpo : null)));
+  if (!ui.avatar && estado.avatar) baixarAvatar(estado.avatar, corpo); // guarda também o corpo, para abrir sem internet
+  if (!telas[0].isConnected) return;
+  telas.forEach((c, i) => c.classList.toggle('falhou', !feitas[i]));
+  const erro = $('#avatar-erro');
+  if (erro) erro.textContent = feitas.every(Boolean) ? '' : 'Não foi possível baixar esta parte do desenho. Confira a internet e tente de novo.';
 }
 
 function ultimaAvaliacao(av, anterior) {
@@ -1518,7 +1544,8 @@ document.addEventListener('click', async e => {
     case 'marcar': L.marcarDia(estado, data, id || null); salvar(); fecharModal(); render(); break;
     case 'nova-avaliacao': formAvaliacao(null); break;
     case 'abrir-avaliacao': ui.avaliacao = id; render(); window.scrollTo(0, 0); break;
-    case 'voltar': ui.avaliacao = null; render(); break;
+    case 'voltar': ui.avaliacao = null; ui.corpo = false; render(); break;
+    case 'ver-avatar': ui.corpo = true; render(); window.scrollTo(0, 0); break;
     case 'editar-avatar':
       ui.avatar = { escolhas: { ...(estado.avatar ?? AVATAR_PADRAO) }, categoria: 'pele' };
       render(); window.scrollTo(0, 0);
@@ -1631,7 +1658,7 @@ render();
 // Se o abertura.js não carregou, a tela de abertura ficaria parada na frente do app.
 document.querySelector('#abertura:not([data-ativa])')?.remove();
 if (andamento?.fim) descanso.iniciar(andamento.fim);
-if (estado.avatar) baixarAvatar(estado.avatar);
+if (estado.avatar) baixarAvatar(estado.avatar, L.corpoAtual(estado));
 retomarPergunta();
 
 // Na fase de captura: relê antes de a sincronização e a notificação usarem os dados.

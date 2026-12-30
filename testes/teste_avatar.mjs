@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import * as L from '../js/logica.js';
-import { OPCOES, CATEGORIAS, AVATAR_PADRAO, limparAvatar, partesDoAvatar } from '../js/avatar.js';
+import { OPCOES, CATEGORIAS, AVATAR_PADRAO, limparAvatar, partesDoAvatar, imagemDoCorpo } from '../js/avatar.js';
+import { escolherCorpo } from '../js/corpo.js';
 import { PARTES } from '../js/avatar-partes.js';
 
 const raiz = new URL('../', import.meta.url);
@@ -50,5 +51,61 @@ test('toda combinação de formas tem as imagens, e nenhuma imagem sobra', () =>
 
 test('o app guarda o código do avatar para abrir sem internet', () => {
   const sw = readFileSync(new URL('sw.js', raiz), 'utf8');
-  for (const f of ['avatar', 'avatar-partes']) assert.ok(sw.includes(`'./js/${f}.js'`), f);
+  for (const f of ['avatar', 'avatar-partes', 'corpo']) assert.ok(sw.includes(`'./js/${f}.js'`), f);
+});
+
+test('avatar da versão 6 ganha a bermuda preta e mantém as escolhas', () => {
+  const { roupa, corRoupa, corRegata, ...antigo } = { ...AVATAR_PADRAO, cabelo: 'mullet', pele: 'negra' };
+  const e = L.normalizarEstado({ ...ida(L.estadoInicial()), versao: 6, avatar: antigo });
+  assert.deepEqual(e.avatar, { ...antigo, roupa: 'bermuda', corRoupa: 'preta', corRegata: 'preta' });
+  assert.equal(e.versao, 7);
+});
+
+test('corpo: gordura e músculo são separados', () => {
+  const c = (peso, percGordura, cintura, altura = 175) => escolherCorpo({ peso, altura, percGordura, cintura });
+  assert.equal(c(60, 10), 'c1', 'magro com pouca gordura não fica forte');
+  assert.equal(c(64, 18), 'c2');
+  assert.equal(c(70, 25), 'c3');
+  assert.equal(c(70, 12), 'c4');
+  assert.equal(c(75, 18), 'c5');
+  assert.equal(c(88, 26), 'c6', 'com mais gordura, a massa magra exigida é maior');
+  assert.equal(c(82, 12), 'c7');
+  assert.equal(c(90, 18), 'c8');
+  assert.equal(c(100, 25), 'c9');
+  assert.equal(c(120, 35), 'c10', 'peso alto não vira músculo');
+});
+
+test('corpo: limites de gordura e cintura', () => {
+  const c = (percGordura, cintura) => escolherCorpo({ peso: 78, altura: 175, percGordura, cintura });
+  assert.deepEqual([13.9, 14, 21.9, 22, 29.9, 30].map(g => ({ c1: 0, c4: 0, c7: 0, c2: 1, c5: 1, c8: 1, c3: 2, c6: 2, c9: 2, c10: 3 })[c(g)]), [0, 1, 1, 2, 2, 3]);
+  assert.equal(c(24, 105), 'c10', 'cintura de 60% da altura');
+  assert.notEqual(c(24, 104), 'c10');
+});
+
+test('corpo: sem peso, altura ou gordura, ou com valor absurdo, não há corpo', () => {
+  const bom = { peso: 75, altura: 175, percGordura: 18 };
+  for (const k of Object.keys(bom)) for (const v of [undefined, null, 0, -5, 9999, 'x', NaN]) assert.equal(escolherCorpo({ ...bom, [k]: v }), null, `${k}: ${v}`);
+  assert.equal(escolherCorpo(), null);
+  assert.equal(escolherCorpo({ ...bom, altura: 1.75 }), 'c5', 'altura em metros');
+});
+
+test('corpo atual: usa a última avaliação, e só a altura pode vir de antes', () => {
+  const e = L.estadoInicial();
+  assert.equal(L.corpoAtual(e), null);
+  L.salvarAvaliacao(e, { data: '2026-10-01', peso: 60, altura: 175, percGordura: 10 });
+  assert.equal(L.corpoAtual(e), 'c1');
+  L.salvarAvaliacao(e, { data: '2026-12-01', peso: 75, percGordura: 18 });
+  assert.equal(L.corpoAtual(e), 'c5');
+  L.salvarAvaliacao(e, { data: '2026-11-01', peso: 120, altura: 175, percGordura: 35 });
+  assert.equal(L.corpoAtual(e), 'c5', 'uma avaliação antiga registrada depois não muda o corpo');
+  L.salvarAvaliacao(e, { data: '2026-12-10', peso: 75 });
+  assert.equal(L.corpoAtual(e), null, 'sem percentual na última, só o busto');
+  L.salvarAvaliacao(e, { data: '2026-12-11', peso: 75, subescapular: 20, tricipital: 20, abdominal: 20, suprailiaca: 20 });
+  assert.equal(L.corpoAtual(e), 'c5', 'percentual calculado pelas dobras');
+});
+
+test('os 10 corpos têm as duas roupas, e nenhuma imagem sobra', () => {
+  const nomes = [];
+  for (let i = 1; i <= 10; i++) for (const roupa of Object.keys(OPCOES.roupa.itens)) nomes.push(imagemDoCorpo(`c${i}`, { roupa }));
+  assert.deepEqual(readdirSync(new URL('icones/corpo/', raiz)).map(f => `icones/corpo/${f}`).sort(), nomes.sort());
 });

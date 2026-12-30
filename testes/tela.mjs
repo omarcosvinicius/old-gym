@@ -1,5 +1,6 @@
 // Teste de telas no Chrome (Windows), com a nuvem simulada: npm run test:tela
 // Grava as imagens das telas em previa/ (fora do Git).
+import {readFileSync} from 'node:fs';
 import {abrirApp} from './navegador.mjs';
 const {inicio,srv,dorme,erros,cmd,recarrega,js,foto,ok,clic,aba,texto,fechar}=await abrirApp(5390,{logado:false});
 const add=async nome=>{await aba('treinos');await clic('[data-acao=novo-exercicio]');await js(`const f=document.querySelector('#form-ex');f.elements.nome.value=${JSON.stringify(nome)};f.querySelector('[data-campo=series]').value='3';f.requestSubmit()`)};
@@ -12,7 +13,7 @@ const bruto=()=>JSON.stringify([srv.tabela,srv.pedidos,srv.contas]);
 const E='eu@teste.invalid',P='cavalo bateria grampo',P2='janela azul no telhado';
 const salvo=()=>espera(async()=>(await texto()).includes('Tudo salvo'));
 try{
- ok('primeira tela é a de entrar',inicio.includes('Entrar')&&inicio.includes('Primeiro acesso')&&!inicio.includes('sem conta')&&!inicio.includes('Dados neste aparelho')&&inicio.includes('versão 3.3.1'));
+ ok('primeira tela é a de entrar',inicio.includes('Entrar')&&inicio.includes('Primeiro acesso')&&!inicio.includes('sem conta')&&!inicio.includes('Dados neste aparelho')&&inicio.includes('versão '+JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version));
  await cmd('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:1.5,mobile:true});
  await dorme(500);await js(`const L=await import('./js/logica.js');const e=L.estadoInicial();
   L.definirFoco(e,'A','Peito, ombro e tríceps');for(const x of [['Supino reto','4','8-12','22 kg cada lado','Descer devagar, banco na posição 3'],['Desenvolvimento com halteres','3','10','16 kg',''],['Tríceps corda','4','12','','']])L.adicionarExercicio(e,'A',{nome:x[0],series:x[1],repeticoes:x[2],carga:x[3],obs:x[4]});

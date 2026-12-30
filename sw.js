@@ -1,11 +1,11 @@
 // Guarda o app no aparelho para funcionar sem internet.
 // Abre sempre pela cópia guardada (rápido na academia) e busca a versão nova
 // em segundo plano: uma atualização publicada aparece na próxima abertura.
-const CACHE = 'meu-treino-v14';
+const CACHE = 'meu-treino-v15';
 const ARQUIVOS = [
   './', './index.html', './manifest.webmanifest', './css/estilo.css', './css/abertura.css',
   './js/app.js', './js/logica.js', './js/series.js', './js/ajuda.js', './js/nuvem.js', './js/cripto.js', './js/conta.js', './js/config.js',
-  './js/grafico.js', './js/descanso.js', './js/bloqueio.js', './js/abertura.js', './js/resumo.js', './js/dicas.js', './js/frases.js', './js/avatar.js', './js/avatar-partes.js',
+  './js/grafico.js', './js/descanso.js', './js/bloqueio.js', './js/abertura.js', './js/resumo.js', './js/dicas.js', './js/frases.js', './js/avatar.js', './js/avatar-partes.js', './js/corpo.js',
   './icones/icone-180.png', './icones/icone-192.png', './icones/icone-512.png',
   './icones/aba.png', './icones/logo.png', './icones/nome.webp',
   './icones/pose-frente.webp', './icones/pose-lado.webp', './icones/pose-costas.webp', './icones/anilha.webp', './icones/barra-fundo.webp', './icones/barra-frente.webp',

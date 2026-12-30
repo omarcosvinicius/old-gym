@@ -2,6 +2,11 @@
 // Nos dados ficam só as escolhas, nunca uma imagem. Testado em testes/teste_avatar.mjs e testes/tela_avatar.mjs.
 import { LADO, PARTES } from './avatar-partes.js';
 
+const CORES_TECIDO = {
+  preta: ['Preta', [40, 40, 42]], cinza: ['Cinza', [128, 132, 138]], branca: ['Branca', [232, 230, 226]], marinho: ['Azul-marinho', [38, 58, 112]],
+  azul: ['Azul', [36, 112, 200]], verde: ['Verde', [38, 122, 74]], vermelha: ['Vermelha', [188, 36, 40]], dourada: ['Dourada', [214, 160, 52]],
+};
+
 // Cores em [vermelho, verde, azul]. Mudar o nome de uma opção faz quem a escolheu voltar ao padrão.
 export const OPCOES = {
   pele: { titulo: 'Cor da pele', cores: true, itens: {
@@ -21,17 +26,22 @@ export const OPCOES = {
     escuros: ['Castanho-escuro', [62, 46, 36]], castanhos: ['Castanho', [134, 82, 40]], mel: ['Mel', [186, 136, 50]],
     verdes: ['Verde', [106, 140, 64]], azuis: ['Azul', [84, 144, 190]], cinza: ['Cinza', [140, 150, 158]] } },
   boca: { titulo: 'Boca', itens: { seria: ['Séria'], sorriso: ['Sorriso leve'] } },
+  roupa: { titulo: 'Roupa', itens: { bermuda: ['Bermuda'], sunga: ['Sunga'] } },
+  corRoupa: { titulo: 'Cor da roupa', cores: true, itens: CORES_TECIDO },
+  corRegata: { titulo: 'Cor da regata', cores: true, itens: CORES_TECIDO },
 };
 
 // O que aparece em cada botão da edição.
 export const CATEGORIAS = {
-  pele: ['Pele', ['pele']], rosto: ['Rosto', ['rosto']], orelhas: ['Orelhas', ['orelhas']], cabelo: ['Cabelo', ['cabelo', 'corCabelo']],
+  pele: ['Pele', ['pele']], rosto: ['Rosto', ['rosto', 'orelhas']], cabelo: ['Cabelo', ['cabelo', 'corCabelo']],
   barba: ['Barba', ['barba', 'corCabelo']], sobrancelha: ['Sobrancelha', ['sobrancelha']], olhos: ['Olhos', ['olhos', 'corOlhos']], boca: ['Boca', ['boca']],
+  roupa: ['Roupa', ['roupa', 'corRoupa', 'corRegata']],
 };
 
 export const AVATAR_PADRAO = {
   pele: 'media', rosto: 'reto', orelhas: 'medias', cabelo: 'curto', corCabelo: 'escuro',
   barba: 'sem', sobrancelha: 'preta', olhos: 'estreitos', corOlhos: 'castanhos', boca: 'seria',
+  roupa: 'bermuda', corRoupa: 'preta', corRegata: 'preta',
 };
 
 const valida = (grupo, v) => typeof v === 'string' && Object.hasOwn(OPCOES[grupo].itens, v);
@@ -63,9 +73,12 @@ const imagens = new Map(); // nome -> promessa da imagem
 const prontos = new Map(); // escolhas -> desenho pronto
 const MAX_PRONTOS = 12;
 
-async function baixar(nome) {
+export const imagemDoCorpo = (corpo, a) => `icones/corpo/${corpo}-${a.roupa}.webp`;
+const imagemDaParte = nome => `icones/avatar/${nome}.webp`;
+
+async function baixar(endereco) {
   const im = new Image();
-  im.src = `icones/avatar/${nome}.webp`;
+  im.src = endereco;
   await im.decode();
   return im;
 }
@@ -79,8 +92,33 @@ function carregar(nome) {
   return imagens.get(nome);
 }
 
+// Os corpos são baixados sempre todos juntos, os 10 da roupa: pedir só um contaria ao servidor a faixa de gordura da pessoa.
+const NUMEROS = Array.from({ length: 10 }, (_, i) => `c${i + 1}`);
+const corpos = new Map(); // roupa -> promessa de { c1: arquivo, ... }
+
+async function baixarCorpo(endereco) {
+  const r = await fetch(endereco);
+  const arquivo = await r.blob();
+  // Sem internet, o sw.js pode responder com a página inicial.
+  if (!r.ok || !arquivo.type.startsWith('image/')) throw new Error('imagem não baixada');
+  return arquivo;
+}
+
+function carregarCorpos(roupa) {
+  if (!corpos.has(roupa)) {
+    const pedidos = NUMEROS.map(async c => {
+      const endereco = imagemDoCorpo(c, { roupa });
+      const arquivo = await baixarCorpo(endereco).catch(() => new Promise(r => setTimeout(r, 300)).then(() => baixarCorpo(endereco)));
+      return [c, arquivo];
+    });
+    corpos.set(roupa, Promise.all(pedidos).then(Object.fromEntries).catch(e => { corpos.delete(roupa); throw e; }));
+  }
+  return corpos.get(roupa);
+}
+
 // Deixa as imagens guardadas no aparelho, para o avatar aparecer sem internet.
-export const baixarAvatar = a => Promise.all(partesDoAvatar(a).map(carregar)).catch(() => {});
+export const baixarAvatar = (a, corpo) =>
+  Promise.all([...partesDoAvatar(a).map(n => carregar(imagemDaParte(n))), corpo && carregarCorpos(a.roupa)]).catch(() => {});
 
 const suave = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 const luzDe = (d, i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
@@ -172,9 +210,113 @@ function pintarPelos(x, por, nome, a, { sorriso = false, atras = false } = {}) {
   x.drawImage(h.canvas, 0, 0);
 }
 
-async function montar(a) {
+// ---------- Corpo inteiro ----------
+// Medidas no desenho original dos corpos (832 x 1248), feitas por previa/avatar/montagem/encaixe.py.
+const CABECA = { x: 241.6, y: 61.7, lado: 1024 * 0.34 };
+const CORPO = { x: 146, y: 250, w: 540, h: 965 };   // caixa das imagens de icones/corpo/
+const TOPO = 60, NITIDEZ = 1.5;                     // começo do desenho, com espaço para o cabelo mais alto
+
+// Deixa só a cabeça e o pescoço: daí para baixo, vale o corpo.
+function tirarOmbros(x) {
+  const q = x.getImageData(0, 0, LADO, LADO), d = q.data;
+  for (let i = 3; i < d.length; i += 4) {
+    const n = (i - 3) / 4, px = (n % LADO) / E, py = Math.floor(n / LADO) / E;
+    if (!d[i] || py < 600) continue;
+    const lado = (py - 600) * 0.55; // o queixo afina
+    d[i] *= (1 - suave(655, 690, py)) * suave(400 + lado, 412 + lado, px) * (1 - suave(616 - lado, 628 - lado, px));
+  }
+  x.putImageData(q, 0, 0);
+}
+
+const cinza = (d, i) => Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
+
+// Tecido é uma faixa contínua de cinza-escuro. As mais curtas são contorno das mãos e das pernas.
+function acharTecido(d, largura, y0, y1) {
+  const achado = new Uint8Array(d.length / 4), MINIMO = 16;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = 0, inicio = 0; x <= largura; x++) {
+      const n = y * largura + x, i = n * 4;
+      if (x < largura && d[i + 3] && luzDe(d, i) < 110 && cinza(d, i) < 26) continue;
+      if (x - inicio >= MINIMO) achado.fill(1, y * largura + inicio, n);
+      inicio = x + 1;
+    }
+  }
+  return achado;
+}
+
+// O contorno preto continua preto.
+function pintarTecido(d, tecidos, rgb) {
+  for (let n = 0; n < tecidos.length; n++) {
+    if (!tecidos[n]) continue;
+    const i = n * 4, luz = luzDe(d, i), tecido = 1 - suave(12, 26, cinza(d, i));
+    const f = suave(6, 34, luz) * Math.min(1.12, 0.45 + luz / 80);
+    if (tecido) misturar(d, i, ...rgb.map(c => Math.min(255, c * f)), tecido);
+  }
+}
+
+// Regata do busto. Embaixo do queixo, o preto é sombra, não tecido.
+function colorirRegata(x, a) {
+  if (a.corRegata === 'preta') return;
+  const q = x.getImageData(0, 0, LADO, LADO), tecidos = acharTecido(q.data, LADO, Math.round(636 * E), LADO - 1);
+  for (let y = Math.round(636 * E); y < 700 * E; y++) tecidos.fill(0, y * LADO + Math.round(385 * E), y * LADO + Math.round(645 * E));
+  pintarTecido(q.data, tecidos, cor('corRegata', a));
+  x.putImageData(q, 0, 0);
+}
+
+function colorirCorpo(x, a) {
+  const q = x.getImageData(0, 0, CORPO.w, CORPO.h), d = q.data;
+  const base = OPCOES.pele.itens.media[1], pele = cor('pele', a).map((c, k) => c / base[k]);
+  const tecidos = a.corRoupa !== 'preta' && acharTecido(d, CORPO.w, 570 - CORPO.y, 870 - CORPO.y);
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const p = suave(0.08, 0.22, (d[i] - d[i + 2]) / Math.max(d[i], 1)) * suave(20, 70, d[i]);
+    if (p) misturar(d, i, Math.min(255, d[i] * pele[0]), Math.min(255, d[i + 1] * pele[1]), Math.min(255, d[i + 2] * pele[2]), p);
+  }
+  if (tecidos) pintarTecido(d, tecidos, cor('corRoupa', a));
+  x.putImageData(q, 0, 0);
+}
+
+// Nome do app perto da barra da bermuda, na perna à direita da tela, do tamanho da perna de cada corpo.
+const LOGO = 'icones/nome.webp', ALTURA_LOGO = 796;
+
+function lugarDaLogo(x) {
+  const meio = CORPO.w / 2, d = x.getImageData(meio, ALTURA_LOGO - CORPO.y, meio, 1).data;
+  let de = -1, ate = -1;
+  for (let n = 0; n < meio; n++) {
+    if (d[n * 4 + 3] < 200 || luzDe(d, n * 4) > 110 || cinza(d, n * 4) > 26) continue;
+    if (de < 0) de = n;
+    ate = n;
+  }
+  return { centro: meio + (de + ate) / 2 + (ate - de) * 0.03, largura: (ate - de) * 0.66 };
+}
+
+async function montarInteiro(a, corpo) {
+  const [cabeca, im, logo] = await Promise.all([montar(a, true), carregarCorpos(a.roupa).then(todos => createImageBitmap(todos[corpo])), a.roupa === 'bermuda' && carregar(LOGO)]);
+  const c = document.createElement('canvas');
+  c.width = CORPO.w;
+  c.height = CORPO.h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(im, 0, 0);
+  const lugar = logo && lugarDaLogo(x); // antes de colorir, quando o tecido ainda é cinza
+  colorirCorpo(x, a);
+  const tela = document.createElement('canvas');
+  tela.width = CORPO.w * NITIDEZ;
+  tela.height = (CORPO.y + CORPO.h - TOPO) * NITIDEZ;
+  const t = tela.getContext('2d');
+  t.imageSmoothingQuality = 'high';
+  t.scale(NITIDEZ, NITIDEZ);
+  t.drawImage(c, 0, CORPO.y - TOPO);
+  if (lugar) {
+    const altura = lugar.largura * logo.height / logo.width;
+    t.drawImage(logo, lugar.centro - lugar.largura / 2, ALTURA_LOGO - TOPO - altura / 2, lugar.largura, altura);
+  }
+  t.drawImage(cabeca, CABECA.x - CORPO.x, CABECA.y - TOPO, CABECA.lado, CABECA.lado);
+  return tela;
+}
+
+async function montar(a, soCabeca = false) {
   const nomes = partesDoAvatar(a);
-  const lista = await Promise.all(nomes.map(carregar));
+  const lista = await Promise.all(nomes.map(n => carregar(imagemDaParte(n))));
   const im = Object.fromEntries(nomes.map((n, i) => [n, lista[i]]));
   const por = (x, n) => x.drawImage(im[n], ...PARTES[n]);
   const x = novaTela();
@@ -185,20 +327,22 @@ async function montar(a) {
   if (a.cabelo !== 'careca') por(x, `sombra-${a.cabelo}`); // a sombra na testa recebe a cor da pele
   for (const n of ['olhos-redondos', 'sobrancelha-natural', 'boca-sorriso']) if (im[n]) por(x, n);
   colorir(x, a);
+  if (!soCabeca) colorirRegata(x, a);
+  else tirarOmbros(x); // antes da barba e do cabelo, que podem descer até o ombro
   if (a.barba === 'cheia') pintarPelos(x, por, `barba-${a.rosto}`, a, { sorriso: a.boca === 'sorriso' });
   else if (a.barba !== 'sem') pintarPelos(x, por, a.barba, a);
   if (a.cabelo !== 'careca') pintarPelos(x, por, `cabelo-${a.cabelo}`, a, { atras: ATRAS.includes(a.cabelo) });
   return x.canvas;
 }
 
-// Desenha no canvas. Devolve false se faltou alguma imagem (sem internet na primeira vez).
-export async function desenharAvatar(canvas, a) {
-  const chave = JSON.stringify(a);
+// Desenha no canvas: o busto ou, com o corpo (c1 a c10, ver corpo.js), a pessoa inteira. Devolve false se faltou alguma imagem (sem internet na primeira vez).
+export async function desenharAvatar(canvas, a, corpo = null) {
+  const chave = JSON.stringify(corpo ? { ...a, corRegata: '', corpo } : { ...a, roupa: '', corRoupa: '' }); // a regata só aparece no busto; a roupa, só no corpo
   canvas.dataset.pedido = chave;
   let pronto = prontos.get(chave);
   if (!pronto) {
     try {
-      pronto = await montar(a);
+      pronto = await (corpo ? montarInteiro(a, corpo) : montar(a));
     } catch {
       return canvas.dataset.pedido !== chave;
     }
@@ -206,7 +350,8 @@ export async function desenharAvatar(canvas, a) {
     if (prontos.size > MAX_PRONTOS) prontos.delete(prontos.keys().next().value);
   }
   if (canvas.dataset.pedido !== chave) return true; // a pessoa já escolheu outra coisa
-  canvas.width = canvas.height = LADO;
+  canvas.width = pronto.width;
+  canvas.height = pronto.height;
   canvas.getContext('2d').drawImage(pronto, 0, 0);
   canvas.dataset.pronto = chave;
   return true;

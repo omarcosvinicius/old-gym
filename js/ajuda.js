@@ -51,7 +51,8 @@ const AVALIACAO = [
     <p><b>A sua avaliação usa outro protocolo?</b> Pollock e bioimpedância, por exemplo, dão valores diferentes. Digite o percentual que veio nela por cima do calculado: o app passa a usar o seu número.</p>
     <p><b>Use sempre o mesmo protocolo</b>, de preferência com o mesmo avaliador. Trocar pode parecer ganho ou perda de gordura que não aconteceu.</p>
     <p>Ao abrir uma avaliação, o app mostra se o percentual foi calculado ou digitado.</p>`],
-  ['Meu avatar', `<p>É opcional. Na aba <b>Avaliações</b>, toque em <b>Criar avatar</b> e escolha rosto, cabelo, barba e cores. Para mudar depois, toque no desenho.</p>
+  ['Meu avatar', `<p>É opcional. Na aba <b>Avaliações</b>, toque em <b>Criar avatar</b> e escolha rosto, cabelo, barba, roupa e cores. Toque no desenho para ver o corpo inteiro e, ali, em <b>Editar</b> para mudar.</p>
+    <p><b>O corpo acompanha a última avaliação.</b> A gordura vem do percentual, e o músculo, da massa magra em relação à altura. É um desenho aproximado, não uma medida. Sem peso, altura ou percentual de gordura, aparece só o busto.</p>
     <p>O app guarda só as escolhas, criptografadas como o resto dos seus dados. Nenhuma foto é usada. Para tirar, vá em <b>Conta</b>.</p>`],
 ];
 
