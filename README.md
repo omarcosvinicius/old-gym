@@ -59,6 +59,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 
 ## Versões
 
+- **3.5.0** (dezembro de 2026): a pessoa escolhe o primeiro corpo do avatar, e as avaliações seguintes mudam o desenho a partir dele. Atualize todos os aparelhos: a versão antiga não abre os dados novos.
 - **3.4.0** (dezembro de 2026): avatar de corpo inteiro, que acompanha a última avaliação, com sunga ou bermuda em 8 cores e o nome do app na bermuda; cor da regata à escolha. Atualize todos os aparelhos: a versão antiga não abre os dados novos.
 - **3.3.1** (dezembro de 2026): a carga digitada durante o treino é guardada na hora e não se perde quando o app está aberto duas vezes no celular; no fim, o app pergunta se a ficha muda também quando a carga foi menor.
 - **3.3.0** (dezembro de 2026): avatar opcional na aba Avaliações, montado no aparelho, com rosto, cabelo, barba e cores à escolha.
@@ -94,7 +95,7 @@ O app também mostra este passo a passo, no botão **Instalar no celular**.
 | `js/dicas.js` | dicas de treino, calculadas no aparelho |
 | `js/avatar.js` | avatar: opções e montagem do desenho no aparelho |
 | `js/avatar-partes.js` e `icones/avatar/` | partes do desenho e a posição de cada uma |
-| `js/corpo.js` e `icones/corpo/` | corpo do avatar: escolha pela avaliação e imagens |
+| `js/corpo.js` e `icones/corpo/` | corpo do avatar: sugestão, mudança pelas avaliações e imagens |
 | `js/grafico.js` | gráfico de linha em SVG |
 | `js/nuvem.js` | login e sincronização |
 | `js/cripto.js` | criptografia de ponta a ponta |

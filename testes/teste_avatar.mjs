@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import * as L from '../js/logica.js';
 import { OPCOES, CATEGORIAS, AVATAR_PADRAO, limparAvatar, partesDoAvatar, imagemDoCorpo } from '../js/avatar.js';
-import { escolherCorpo } from '../js/corpo.js';
+import { escolherCorpo, corpoComEvolucao, CORPOS } from '../js/corpo.js';
 import { PARTES } from '../js/avatar-partes.js';
 
 const raiz = new URL('../', import.meta.url);
@@ -58,7 +58,8 @@ test('avatar da versão 6 ganha a bermuda preta e mantém as escolhas', () => {
   const { roupa, corRoupa, corRegata, ...antigo } = { ...AVATAR_PADRAO, cabelo: 'mullet', pele: 'negra' };
   const e = L.normalizarEstado({ ...ida(L.estadoInicial()), versao: 6, avatar: antigo });
   assert.deepEqual(e.avatar, { ...antigo, roupa: 'bermuda', corRoupa: 'preta', corRegata: 'preta' });
-  assert.equal(e.versao, 7);
+  assert.equal(e.versao, L.VERSAO);
+  assert.equal(L.corpoAtual(e), null, 'quem já tinha avatar ainda vai escolher o corpo');
 });
 
 test('corpo: gordura e músculo são separados', () => {
@@ -89,19 +90,68 @@ test('corpo: sem peso, altura ou gordura, ou com valor absurdo, não há corpo',
   assert.equal(escolherCorpo({ ...bom, altura: 1.75 }), 'c5', 'altura em metros');
 });
 
-test('corpo atual: usa a última avaliação, e só a altura pode vir de antes', () => {
+test('corpo sugerido: usa a última avaliação, e só a altura pode vir de antes', () => {
   const e = L.estadoInicial();
-  assert.equal(L.corpoAtual(e), null);
+  assert.equal(L.corpoSugerido(e), null);
   L.salvarAvaliacao(e, { data: '2026-10-01', peso: 60, altura: 175, percGordura: 10 });
-  assert.equal(L.corpoAtual(e), 'c1');
+  assert.equal(L.corpoSugerido(e), 'c1');
   L.salvarAvaliacao(e, { data: '2026-12-01', peso: 75, percGordura: 18 });
-  assert.equal(L.corpoAtual(e), 'c5');
+  assert.equal(L.corpoSugerido(e), 'c5');
   L.salvarAvaliacao(e, { data: '2026-11-01', peso: 120, altura: 175, percGordura: 35 });
-  assert.equal(L.corpoAtual(e), 'c5', 'uma avaliação antiga registrada depois não muda o corpo');
+  assert.equal(L.corpoSugerido(e), 'c5', 'uma avaliação antiga registrada depois não muda o corpo');
   L.salvarAvaliacao(e, { data: '2026-12-10', peso: 75 });
-  assert.equal(L.corpoAtual(e), null, 'sem percentual na última, só o busto');
+  assert.equal(L.corpoSugerido(e), 'c5', 'sem percentual na última, vale a completa mais recente');
   L.salvarAvaliacao(e, { data: '2026-12-11', peso: 75, subescapular: 20, tricipital: 20, abdominal: 20, suprailiaca: 20 });
-  assert.equal(L.corpoAtual(e), 'c5', 'percentual calculado pelas dobras');
+  assert.equal(L.corpoSugerido(e), 'c5', 'percentual calculado pelas dobras');
+});
+
+test('evolução: sem mudança ou com mudança pequena, fica o corpo escolhido', () => {
+  const antes = { gordura: 15, magra: 21 };
+  for (const c of CORPOS) for (const [g, m] of [[0, 0], [3.9, 1.4], [-3.9, -1.4], [3.9, -1.4]]) assert.equal(corpoComEvolucao(c, antes, { gordura: 15 + g, magra: 21 + m }), c, `${c} ${g} ${m}`);
+});
+
+test('evolução: a diferença muda o corpo a partir do escolhido', () => {
+  const de = (c, g, m) => corpoComEvolucao(c, { gordura: 20, magra: 20 }, { gordura: 20 + g, magra: 20 + m });
+  assert.equal(de('c5', 0, 2), 'c8');
+  assert.equal(de('c5', 0, -2), 'c2');
+  assert.equal(de('c5', -5, 0), 'c4');
+  assert.equal(de('c5', 5, 0), 'c6');
+  assert.equal(de('c2', -5, 2), 'c4', 'mais forte e mais seco');
+  assert.equal(de('c6', 5, 0), 'c10');
+  assert.equal(de('c10', -5, 0), 'c6');
+  assert.equal(de('c7', -10, 9), 'c7', 'não passa do último');
+  assert.equal(de('c1', -10, -9), 'c1');
+});
+
+test('corpo atual: começa na escolha e segue as avaliações', () => {
+  const e = L.estadoInicial();
+  assert.equal(L.escolhaDeCorpo(e, 'c2'), null, 'sem avaliação não há ponto de partida');
+  const av = L.salvarAvaliacao(e, { data: '2026-12-01', peso: 82, altura: 175, percGordura: 12 });
+  assert.equal(L.corpoSugerido(e), 'c7');
+  e.avatar = { ...AVATAR_PADRAO };
+  assert.equal(L.corpoAtual(e), null);
+  e.avatar.corpo = L.escolhaDeCorpo(e, 'c4');
+  assert.equal(L.corpoAtual(e), 'c4', 'vale a escolha, não a sugestão');
+  assert.deepEqual(L.normalizarEstado(ida(e)).avatar, e.avatar, 'a escolha não se perde ao gravar');
+  L.salvarAvaliacao(e, { data: '2027-03-01', peso: 88, percGordura: 12 });
+  assert.equal(L.corpoAtual(e), 'c7', 'ganhou músculo');
+  L.salvarAvaliacao(e, { ...av, peso: 88 });
+  assert.equal(L.corpoAtual(e), 'c4', 'corrigir a avaliação da escolha não vira evolução');
+  L.removerAvaliacao(e, av.id);
+  assert.equal(L.corpoAtual({ ...e, avaliacoes: [{ ...e.avaliacoes[0], altura: 175 }] }), 'c7', 'excluída: valem as medidas guardadas');
+  L.salvarAvaliacao(e, { data: '2027-04-01', cintura: 80 });
+  assert.equal(L.corpoSugerido(e), null, 'sem altura em nenhuma, não há medida');
+  assert.equal(L.corpoAtual(e), 'c4', 'sem nenhuma completa, fica o escolhido');
+  L.salvarAvaliacao(e, { data: '2027-04-02', altura: 175 });
+  assert.equal(L.corpoAtual(e), 'c7', 'uma avaliação só com medidas não muda o corpo');
+  e.avaliacoes = [];
+  assert.equal(L.corpoAtual(e), 'c4');
+});
+
+test('escolha de corpo adulterada é descartada', () => {
+  const bom = { inicial: 'c4', avaliacao: 'x', gordura: 12, magra: 23 };
+  assert.deepEqual(limparAvatar({ corpo: { ...bom, foto: 1 } }).corpo, bom);
+  for (const ruim of [null, 'c4', [], { ...bom, inicial: 'c11' }, { ...bom, inicial: '"><b>' }, { ...bom, gordura: 'x' }, { ...bom, magra: null }, { ...bom, magra: NaN }]) assert.equal('corpo' in limparAvatar({ corpo: ruim }), false);
 });
 
 test('os 10 corpos têm as duas roupas, e nenhuma imagem sobra', () => {

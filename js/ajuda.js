@@ -52,7 +52,9 @@ const AVALIACAO = [
     <p><b>Use sempre o mesmo protocolo</b>, de preferência com o mesmo avaliador. Trocar pode parecer ganho ou perda de gordura que não aconteceu.</p>
     <p>Ao abrir uma avaliação, o app mostra se o percentual foi calculado ou digitado.</p>`],
   ['Meu avatar', `<p>É opcional. Na aba <b>Avaliações</b>, toque em <b>Criar avatar</b> e escolha rosto, cabelo, barba, roupa e cores. Toque no desenho para ver o corpo inteiro e, ali, em <b>Editar</b> para mudar.</p>
-    <p><b>O corpo acompanha a última avaliação.</b> A gordura vem do percentual, e o músculo, da massa magra em relação à altura. É um desenho aproximado, não uma medida. Sem peso, altura ou percentual de gordura, aparece só o busto.</p>
+    <p><b>Você escolhe o primeiro corpo.</b> Toque no mais parecido com o seu. O app marca uma sugestão, mas a avaliação não mostra a definição dos músculos: vale o que você vê no espelho.</p>
+    <p><b>Depois, ele acompanha as avaliações.</b> O app compara a última completa com a do dia da escolha e muda o desenho quando a diferença é grande: uns 4 pontos no percentual de gordura, ou uns 4 a 5 kg de massa magra. Para trocar à mão, toque em <b>Editar</b> e em <b>Corpo</b>. A comparação recomeça dali.</p>
+    <p>É um desenho aproximado, não uma medida. Para escolher o corpo, é preciso ter uma avaliação com peso, altura e percentual de gordura. Uma avaliação nova sem esses dados não muda o desenho.</p>
     <p>O app guarda só as escolhas, criptografadas como o resto dos seus dados. Nenhuma foto é usada. Para tirar, vá em <b>Conta</b>.</p>`],
 ];
 

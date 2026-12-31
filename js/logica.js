@@ -3,16 +3,17 @@
 
 import * as S from './series.js';
 import { limparAvatar } from './avatar.js';
-import { escolherCorpo } from './corpo.js';
+import { escolherCorpo, medirCorpo, corpoComEvolucao } from './corpo.js';
 
 // Versão do app, mostrada na tela Conta. Mudar junto com o package.json.
-export const VERSAO_APP = '3.4.0';
+export const VERSAO_APP = '3.5.0';
 
 // Formato dos dados. Versão 2: treinos D a F, descanso e histórico de cargas. Versão 3: meta semanal e exercícios pulados.
 // Versão 4: séries, repetições e cargas em campos próprios (ver series.js), bi-set e repetições feitas no histórico.
 // Versão 5: dicas de treino, com as respostas da pessoa.
 // Versão 6: avatar (só as escolhas). Versão 7: roupa do avatar e cores da roupa e da regata.
-export const VERSAO = 7;
+// Versão 8: primeiro corpo do avatar, escolhido pela pessoa.
+export const VERSAO = 8;
 export const TREINOS_IDS = ['A', 'B', 'C', 'D', 'E', 'F']; // os possíveis
 export const TREINOS_FIXOS = ['A', 'B', 'C'];              // os que sempre existem
 export const DESCANSOS = [30, 45, 60, 90, 120, 180];       // segundos
@@ -563,12 +564,32 @@ export function avaliacaoAnterior(estado, id) {
   return i >= 0 ? lista[i + 1] ?? null : null;
 }
 
-// Corpo do avatar pela última avaliação. A altura de um adulto não muda: se faltar nela, vale a da anterior mais próxima.
-export function corpoAtual(estado) {
+// Dados de uma avaliação para o corpo do avatar. Sem dizer qual, a última que tem peso e percentual de gordura:
+// uma avaliação só com medidas não apaga o corpo (decisão do Marcos, 31/12/2026).
+// A altura de um adulto não muda: vale a mais recente, mesmo que seja de outra avaliação.
+function dadosDoCorpo(estado, id) {
   const lista = avaliacoesOrdenadas(estado);
-  if (!lista.length) return null;
-  const altura = lista.find(av => typeof av.altura === 'number')?.altura;
-  return escolherCorpo({ ...lista[0], altura, percGordura: calcularComposicao(lista[0]).percGordura });
+  const altura = lista.find(a => typeof a.altura === 'number')?.altura;
+  const dados = av => ({ ...av, altura, percGordura: calcularComposicao(av).percGordura });
+  return lista.filter(a => id === undefined || a.id === id).map(dados).find(medirCorpo) ?? null;
+}
+
+// Corpo calculado só pela avaliação: a sugestão mostrada na hora da escolha. null = faltam dados.
+export const corpoSugerido = estado => escolherCorpo(dadosDoCorpo(estado) ?? {});
+
+// O que fica guardado quando a pessoa escolhe um corpo: ele e as medidas de hoje, o ponto de partida.
+export function escolhaDeCorpo(estado, inicial) {
+  const dados = dadosDoCorpo(estado), medida = medirCorpo(dados ?? {});
+  return medida && { inicial, avaliacao: dados.id, gordura: medida.gordura, magra: medida.magra };
+}
+
+// Corpo do avatar hoje: o escolhido, mudado pela diferença até a última avaliação completa. null = ainda não escolheu.
+export function corpoAtual(estado, avatar = estado.avatar) {
+  const escolha = avatar?.corpo, agora = medirCorpo(dadosDoCorpo(estado) ?? {});
+  if (!escolha) return null;
+  if (!agora) return escolha.inicial; // as avaliações foram excluídas
+  // A avaliação da escolha pode ter sido corrigida depois: valem os números dela hoje. Se foi excluída, os guardados.
+  return corpoComEvolucao(escolha.inicial, medirCorpo(dadosDoCorpo(estado, escolha.avaliacao) ?? {}) ?? escolha, agora);
 }
 
 // Valores de uma medida ao longo do tempo, do mais antigo para o mais novo.

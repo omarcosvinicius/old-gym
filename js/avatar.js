@@ -1,6 +1,7 @@
 // Avatar: opções, limpeza dos dados e montagem do desenho, tudo no aparelho.
 // Nos dados ficam só as escolhas, nunca uma imagem. Testado em testes/teste_avatar.mjs e testes/tela_avatar.mjs.
 import { LADO, PARTES } from './avatar-partes.js';
+import { CORPOS, limparCorpo } from './corpo.js';
 
 const CORES_TECIDO = {
   preta: ['Preta', [40, 40, 42]], cinza: ['Cinza', [128, 132, 138]], branca: ['Branca', [232, 230, 226]], marinho: ['Azul-marinho', [38, 58, 112]],
@@ -34,7 +35,8 @@ export const OPCOES = {
 // O que aparece em cada botão da edição.
 export const CATEGORIAS = {
   pele: ['Pele', ['pele']], rosto: ['Rosto', ['rosto', 'orelhas']], cabelo: ['Cabelo', ['cabelo', 'corCabelo']],
-  barba: ['Barba', ['barba', 'corCabelo']], sobrancelha: ['Sobrancelha', ['sobrancelha']], olhos: ['Olhos', ['olhos', 'corOlhos']], boca: ['Boca', ['boca']],
+  barba: ['Barba', ['barba', 'corCabelo']], olhos: ['Olhos', ['olhos', 'corOlhos', 'sobrancelha']], boca: ['Boca', ['boca']],
+  corpo: ['Corpo', []], // os 10 corpos, ver escolhaDoCorpo em app.js
   roupa: ['Roupa', ['roupa', 'corRoupa', 'corRegata']],
 };
 
@@ -49,7 +51,9 @@ const valida = (grupo, v) => typeof v === 'string' && Object.hasOwn(OPCOES[grupo
 // null = a pessoa não criou um avatar. Opção desconhecida volta ao padrão.
 export function limparAvatar(a) {
   if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
-  return Object.fromEntries(Object.entries(AVATAR_PADRAO).map(([g, padrao]) => [g, valida(g, a[g]) ? a[g] : padrao]));
+  const limpo = Object.fromEntries(Object.entries(AVATAR_PADRAO).map(([g, padrao]) => [g, valida(g, a[g]) ? a[g] : padrao]));
+  const corpo = limparCorpo(a.corpo); // só existe depois que a pessoa escolhe
+  return corpo ? { ...limpo, corpo } : limpo;
 }
 
 const ATRAS = ['tras', 'black', 'mullet']; // cabelos que passam atrás das orelhas e do rosto
@@ -72,6 +76,9 @@ export function partesDoAvatar(a) {
 const imagens = new Map(); // nome -> promessa da imagem
 const prontos = new Map(); // escolhas -> desenho pronto
 const MAX_PRONTOS = 12;
+const minis = new Map();   // miniaturas dos corpos: escolhas -> promessa do desenho pequeno
+const MAX_MINIS = 20;
+const MINI = 216;          // largura da miniatura, em pontos
 
 export const imagemDoCorpo = (corpo, a) => `icones/corpo/${corpo}-${a.roupa}.webp`;
 const imagemDaParte = nome => `icones/avatar/${nome}.webp`;
@@ -93,7 +100,6 @@ function carregar(nome) {
 }
 
 // Os corpos são baixados sempre todos juntos, os 10 da roupa: pedir só um contaria ao servidor a faixa de gordura da pessoa.
-const NUMEROS = Array.from({ length: 10 }, (_, i) => `c${i + 1}`);
 const corpos = new Map(); // roupa -> promessa de { c1: arquivo, ... }
 
 async function baixarCorpo(endereco) {
@@ -106,7 +112,7 @@ async function baixarCorpo(endereco) {
 
 function carregarCorpos(roupa) {
   if (!corpos.has(roupa)) {
-    const pedidos = NUMEROS.map(async c => {
+    const pedidos = CORPOS.map(async c => {
       const endereco = imagemDoCorpo(c, { roupa });
       const arquivo = await baixarCorpo(endereco).catch(() => new Promise(r => setTimeout(r, 300)).then(() => baixarCorpo(endereco)));
       return [c, arquivo];
@@ -290,8 +296,19 @@ function lugarDaLogo(x) {
   return { centro: meio + (de + ate) / 2 + (ate - de) * 0.03, largura: (ate - de) * 0.66 };
 }
 
+// A cabeça é a mesma nos 10 corpos: guarda a última.
+let ultimaCabeca = {};
+function montarCabeca(a, chave) {
+  if (ultimaCabeca.chave !== chave) {
+    const esta = ultimaCabeca = { chave, desenho: montar(a, true) };
+    esta.desenho.catch(() => { if (ultimaCabeca === esta) ultimaCabeca = {}; });
+  }
+  return ultimaCabeca.desenho;
+}
+
 async function montarInteiro(a, corpo) {
-  const [cabeca, im, logo] = await Promise.all([montar(a, true), carregarCorpos(a.roupa).then(todos => createImageBitmap(todos[corpo])), a.roupa === 'bermuda' && carregar(LOGO)]);
+  const daCabeca = JSON.stringify({ ...a, roupa: '', corRoupa: '', corRegata: '', corpo: undefined });
+  const [cabeca, im, logo] = await Promise.all([montarCabeca(a, daCabeca), carregarCorpos(a.roupa).then(todos => createImageBitmap(todos[corpo])), a.roupa === 'bermuda' && carregar(LOGO)]);
   const c = document.createElement('canvas');
   c.width = CORPO.w;
   c.height = CORPO.h;
@@ -312,6 +329,17 @@ async function montarInteiro(a, corpo) {
   }
   t.drawImage(cabeca, CABECA.x - CORPO.x, CABECA.y - TOPO, CABECA.lado, CABECA.lado);
   return tela;
+}
+
+async function montarMini(a, corpo) {
+  const inteiro = await montarInteiro(a, corpo);
+  const c = document.createElement('canvas');
+  c.width = MINI;
+  c.height = Math.round(MINI * inteiro.height / inteiro.width);
+  const x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(inteiro, 0, 0, c.width, c.height);
+  return c;
 }
 
 async function montar(a, soCabeca = false) {
@@ -337,7 +365,7 @@ async function montar(a, soCabeca = false) {
 
 // Desenha no canvas: o busto ou, com o corpo (c1 a c10, ver corpo.js), a pessoa inteira. Devolve false se faltou alguma imagem (sem internet na primeira vez).
 export async function desenharAvatar(canvas, a, corpo = null) {
-  const chave = JSON.stringify(corpo ? { ...a, corRegata: '', corpo } : { ...a, roupa: '', corRoupa: '' }); // a regata só aparece no busto; a roupa, só no corpo
+  const chave = JSON.stringify(corpo ? { ...a, corRegata: '', corpo } : { ...a, roupa: '', corRoupa: '', corpo: undefined }); // a regata só aparece no busto; a roupa, só no corpo
   canvas.dataset.pedido = chave;
   let pronto = prontos.get(chave);
   if (!pronto) {
@@ -350,9 +378,31 @@ export async function desenharAvatar(canvas, a, corpo = null) {
     if (prontos.size > MAX_PRONTOS) prontos.delete(prontos.keys().next().value);
   }
   if (canvas.dataset.pedido !== chave) return true; // a pessoa já escolheu outra coisa
+  mostrar(canvas, pronto, chave);
+  return true;
+}
+
+// Miniatura de um corpo, para a pessoa escolher.
+export async function desenharMini(canvas, a, corpo) {
+  const chave = JSON.stringify({ ...a, corRegata: '', corpo, mini: true });
+  canvas.dataset.pedido = chave;
+  if (!minis.has(chave)) {
+    minis.set(chave, montarMini(a, corpo));
+    if (minis.size > MAX_MINIS) minis.delete(minis.keys().next().value);
+  }
+  try {
+    const pronto = await minis.get(chave);
+    if (canvas.dataset.pedido === chave) mostrar(canvas, pronto, chave);
+    return true;
+  } catch {
+    minis.delete(chave);
+    return canvas.dataset.pedido !== chave;
+  }
+}
+
+function mostrar(canvas, pronto, chave) {
   canvas.width = pronto.width;
   canvas.height = pronto.height;
   canvas.getContext('2d').drawImage(pronto, 0, 0);
   canvas.dataset.pronto = chave;
-  return true;
 }

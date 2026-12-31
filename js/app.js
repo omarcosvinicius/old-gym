@@ -3,7 +3,8 @@ import * as L from './logica.js';
 import * as S from './series.js';
 import * as R from './resumo.js';
 import { dicaDoDia, responderDica } from './dicas.js';
-import { OPCOES, CATEGORIAS, AVATAR_PADRAO, desenharAvatar, baixarAvatar } from './avatar.js';
+import { OPCOES, CATEGORIAS, AVATAR_PADRAO, desenharAvatar, desenharMini, baixarAvatar } from './avatar.js';
+import { CORPOS } from './corpo.js';
 import { ajudaCadastro, ajudaCompleta } from './ajuda.js';
 import { criarCliente, criarSincronizador } from './nuvem.js';
 import { SENHA_MINIMA, criarCofre, criarConta } from './conta.js';
@@ -21,7 +22,7 @@ const ABAS = ['treinos', 'calendario', 'avaliacoes', 'dados'];
 const hoje = new Date();
 const ui = { aba: 'treinos', treino: 'A', ano: hoje.getFullYear(), mes: hoje.getMonth() + 1, avaliacao: null, medida: 'peso', treinando: false, ajuda: false,
   corpo: false,  // tela do avatar de corpo inteiro
-  avatar: null }; // avatar: edição aberta, { escolhas, categoria }; só vai para os dados ao salvar
+  avatar: null }; // avatar: edição aberta, { escolhas, categoria, primeiroCorpo }; só vai para os dados ao salvar
 const visto = {}; // último texto lido ou gravado de cada chave, ver relerAparelho()
 let estado = carregar();
 let andamento = carregarAndamento();
@@ -1037,24 +1038,38 @@ function telaAvaliacoes() {
 }
 
 // --- Avatar ---
-// Corpo inteiro. Sem os dados da avaliação, o busto: o app não adivinha o corpo.
+// Corpo inteiro. Enquanto a pessoa não escolhe o corpo, o busto.
 function telaCorpo() {
   const inteiro = L.corpoAtual(estado);
   return `
     <h1>Meu avatar</h1>
     <canvas class="${inteiro ? 'avatar-inteiro' : 'avatar-grande'}" data-avatar="${inteiro ? 'corpo' : ''}" role="img" aria-label="Meu avatar${inteiro ? ' de corpo inteiro' : ''}"></canvas>
     <p id="avatar-erro" class="erro" role="alert"></p>
-    ${inteiro ? '' : `<p class="suave">${FALTA_CORPO}</p>`}
+    ${inteiro ? '' : `<p class="suave">${L.corpoSugerido(estado) ? 'Toque em Editar e, em Corpo, escolha o mais parecido com o seu.' : FALTA_CORPO}</p>`}
     <div class="botoes acoes-avatar">
       <button class="botao vazado" data-acao="voltar">Voltar</button>
       <button class="botao" data-acao="editar-avatar">Editar</button>
     </div>`;
 }
-const FALTA_CORPO = 'O corpo inteiro aparece quando a última avaliação tem peso, altura e percentual de gordura.';
+const FALTA_CORPO = 'Para escolher o corpo inteiro, registre uma avaliação com peso, altura e percentual de gordura.';
+
+const NOME_DO_CORPO = CORPOS.map((c, i) => i === 9 ? 'Gordura muito alta'
+  : `${['Pouco músculo', 'Músculo médio', 'Muito músculo'][Math.floor(i / 3)]}, ${['pouca gordura', 'gordura média', 'mais gordura'][i % 3]}`);
+
+// Os 10 corpos, com a cabeça e a roupa da pessoa. O calculado pela avaliação é só a sugestão.
+function escolhaDoCorpo(escolhido) {
+  const sugerido = L.corpoSugerido(estado);
+  if (!sugerido) return `<p class="suave">${FALTA_CORPO}</p>`;
+  return `
+    <p class="suave">Toque no corpo mais parecido com o seu. Depois, ele muda conforme as suas próximas avaliações.</p>
+    <div class="corpos">${CORPOS.map((c, i) => `<button data-acao="corpo-avatar" data-id="${c}" aria-pressed="${c === escolhido}" aria-label="${NOME_DO_CORPO[i]}${c === sugerido ? ' (sugestão)' : ''}">
+      <canvas data-mini="${c}"></canvas>${c === sugerido ? '<small>Sugestão</small>' : ''}</button>`).join('')}</div>`;
+}
 
 function telaAvatar() {
   const { escolhas, categoria } = ui.avatar;
-  const vestindo = categoria === 'roupa', inteiro = vestindo && L.corpoAtual(estado);
+  const escolhido = L.corpoAtual(estado, escolhas);
+  const vestindo = categoria === 'roupa', inteiro = vestindo && corpoNaTela();
   const opcao = (g, v, [nome, rgb]) => {
     const comum = `data-acao="opcao-avatar" data-id="${g}" data-valor="${v}" aria-pressed="${escolhas[g] === v}"`;
     return rgb ? `<button class="cor" ${comum} aria-label="${nome}"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="rgb(${rgb})"/></svg></button>`
@@ -1064,11 +1079,14 @@ function telaAvatar() {
     <h1>Meu avatar</h1>
     <div class="avatar-fixo">${inteiro // a bermuda aparece no corpo, e a regata, no busto
       ? `<div class="avatar-roupas"><canvas class="avatar-vestindo" data-avatar="corpo" role="img" aria-label="Prévia do corpo inteiro"></canvas><canvas data-avatar role="img" aria-label="Prévia do busto"></canvas></div>`
-      : '<canvas class="avatar-grande" data-avatar role="img" aria-label="Prévia do avatar"></canvas>'}
+      : categoria === 'corpo'
+        ? `<canvas class="avatar-grande do-corpo${escolhido ? ' de-pe' : ''}" data-avatar="${escolhido ? 'corpo' : ''}" role="img" aria-label="Prévia do avatar"></canvas>`
+        : '<canvas class="avatar-grande" data-avatar role="img" aria-label="Prévia do avatar"></canvas>'}
     <div class="categorias">${Object.entries(CATEGORIAS).map(([c, [nome]]) =>
       `<button data-acao="categoria-avatar" data-id="${c}" aria-pressed="${c === categoria}">${nome}</button>`).join('')}</div></div>
     <p id="avatar-erro" class="erro" role="alert"></p>
     ${vestindo && !inteiro ? `<p class="suave">${FALTA_CORPO} A roupa escolhida fica guardada.</p>` : ''}
+    ${categoria === 'corpo' ? escolhaDoCorpo(escolhido) : ''}
     ${CATEGORIAS[categoria][1].map(g => `<h2 class="grupo">${OPCOES[g].titulo}</h2>
       <div class="${OPCOES[g].cores ? 'cores' : 'opcoes'}">${Object.entries(OPCOES[g].itens).map(([v, item]) => opcao(g, v, item)).join('')}</div>`).join('')}
     <div class="botoes acoes-avatar">
@@ -1077,14 +1095,22 @@ function telaAvatar() {
     </div>`;
 }
 
+// Corpo do desenho. Na edição, enquanto a pessoa não escolhe, a roupa é mostrada no corpo sugerido.
+const corpoNaTela = () => ui.avatar ? L.corpoAtual(estado, ui.avatar.escolhas) ?? L.corpoSugerido(estado) : L.corpoAtual(estado);
+
 async function desenharAvatares() {
   const telas = [...document.querySelectorAll('[data-avatar]')];
   if (!telas.length) return;
-  const escolhas = ui.avatar?.escolhas ?? estado.avatar, corpo = L.corpoAtual(estado);
+  const escolhas = ui.avatar?.escolhas ?? estado.avatar, corpo = corpoNaTela();
   const feitas = await Promise.all(telas.map(c => desenharAvatar(c, escolhas, c.dataset.avatar ? corpo : null)));
   if (!ui.avatar && estado.avatar) baixarAvatar(estado.avatar, corpo); // guarda também o corpo, para abrir sem internet
   if (!telas[0].isConnected) return;
   telas.forEach((c, i) => c.classList.toggle('falhou', !feitas[i]));
+  for (const c of document.querySelectorAll('[data-mini]')) { // uma por vez: são 10 desenhos grandes, e o celular pode ter pouca memória
+    if (!c.isConnected) return;
+    feitas.push(await desenharMini(c, escolhas, c.dataset.mini));
+  }
+  if (!telas[0].isConnected) return;
   const erro = $('#avatar-erro');
   if (erro) erro.textContent = feitas.every(Boolean) ? '' : 'Não foi possível baixar esta parte do desenho. Confira a internet e tente de novo.';
 }
@@ -1545,7 +1571,11 @@ document.addEventListener('click', async e => {
     case 'nova-avaliacao': formAvaliacao(null); break;
     case 'abrir-avaliacao': ui.avaliacao = id; render(); window.scrollTo(0, 0); break;
     case 'voltar': ui.avaliacao = null; ui.corpo = false; render(); break;
-    case 'ver-avatar': ui.corpo = true; render(); window.scrollTo(0, 0); break;
+    case 'ver-avatar':
+      if (!estado.avatar.corpo && L.corpoSugerido(estado)) ui.avatar = { escolhas: { ...estado.avatar }, categoria: 'corpo', primeiroCorpo: true };
+      else ui.corpo = true;
+      render(); window.scrollTo(0, 0);
+      break;
     case 'editar-avatar':
       ui.avatar = { escolhas: { ...(estado.avatar ?? AVATAR_PADRAO) }, categoria: 'pele' };
       render(); window.scrollTo(0, 0);
@@ -1556,8 +1586,21 @@ document.addEventListener('click', async e => {
       document.querySelectorAll(`[data-acao=opcao-avatar][data-id=${id}]`).forEach(b => b.setAttribute('aria-pressed', b === alvo));
       desenharAvatares();
       break;
+    case 'corpo-avatar': { // a contagem das próximas avaliações começa (ou recomeça) daqui
+      ui.avatar.escolhas.corpo = L.escolhaDeCorpo(estado, id);
+      document.querySelectorAll('[data-acao=corpo-avatar]').forEach(b => b.setAttribute('aria-pressed', b === alvo));
+      const previa = $('.do-corpo');
+      previa.classList.add('de-pe');
+      previa.dataset.avatar = 'corpo';
+      desenharAvatares();
+      break;
+    }
     case 'cancelar-avatar': ui.avatar = null; render(); window.scrollTo(0, 0); break;
     case 'salvar-avatar':
+      if (ui.avatar.primeiroCorpo) {
+        if (!ui.avatar.escolhas.corpo) { avisar('Escolha o seu corpo', 'Em Corpo, toque no desenho mais parecido com o seu. Dá para trocar depois.'); break; }
+        ui.corpo = true;
+      }
       estado.avatar = ui.avatar.escolhas;
       ui.avatar = null;
       salvar(); render(); window.scrollTo(0, 0);
